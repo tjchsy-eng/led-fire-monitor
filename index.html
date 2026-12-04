@@ -1,0 +1,696 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"></head><body>
+<title>LED 화재구역 감시</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 방재실 감시 모니터
+   IDEA 수신기 옆에 붙는 감시 단말: 화면 = 카메라, 우측 = 구역표
+   PICTURE 실시간 카메라 영상 위에 구역 박스(정상 녹색/점등 주황/화재 적색)
+   COLOUR 짙은 회청 바탕, 흰 글자, 신호 적색 #e5322d, 정상 녹색 #2fbf71, 점등 주황 #f2a33a
+   TYPE Noto Sans KR 800 제목 + 400 본문
+   LAYOUT 노트북: 영상 2/3 + 조작 1/3, 폰: 영상 → 단계 버튼 → 구역표 */
+:root{color-scheme:dark;--bg:#0f1416;--panel:#171e21;--line:#2a3438;--ink:#eef3f4;--mute:#9fb0b5;--red:#e5322d;--grn:#2fbf71;--amb:#f2a33a;--blue:#4aa3df}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-ui,sans-serif;margin:0;overflow-x:clip}
+.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px max(4vw,16px,env(safe-area-inset-right,0px)) 10px max(4vw,16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line)}
+.bar h1{font-size:22px;line-height:1.1;margin:0;font-weight:800;letter-spacing:-.02em}
+.pill{margin-left:auto;padding:4px 12px;border-radius:99px;background:#24302f;color:var(--grn);font-weight:600;white-space:nowrap}
+.pill.mon{background:#16323f;color:var(--blue)}
+.pill.fire{background:var(--red);color:#fff;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:.55}}
+.app{display:grid;gap:16px;padding:16px max(4vw,16px,env(safe-area-inset-right,0px)) 32px max(4vw,16px,env(safe-area-inset-left,0px))}
+@media(min-width:900px){.app{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)}}
+.stage{position:relative;background:#000;border:1px solid var(--line);border-radius:10px;overflow:hidden;align-self:start}
+#cv{display:block;width:100%;height:auto;aspect-ratio:auto;touch-action:manipulation}
+#cv.draw{touch-action:none;cursor:crosshair}
+.hint{position:absolute;left:10px;bottom:10px;right:10px;background:rgba(0,0,0,.65);padding:6px 10px;border-radius:6px;font-size:13px;color:#dfe8ea}
+#alarm{position:absolute;inset:0;background:rgba(229,50,45,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px}
+#alarm b{font-size:clamp(26px,6vw,46px);line-height:1.1}
+#alarm .zs{font-size:clamp(18px,3.6vw,26px);font-weight:600}
+#alarm button{background:#fff;color:#a01510;border:0}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{font-size:15px;margin:0 0 10px;font-weight:700}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{font:inherit;font-size:14px;font-weight:600;color:var(--ink);background:#243035;border:1px solid #34454b;border-radius:8px;padding:10px 12px;min-height:44px;cursor:pointer}
+button:hover,.btn:hover{background:#2c3a40}
+button:active{transform:translateY(1px)}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#06151e}
+button.go{background:var(--grn);border-color:var(--grn);color:#062014}
+button.stop{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.steps button{text-align:left}
+.steps small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:#0f1618;border:1px solid #34454b;border-radius:6px;padding:6px 8px;width:100%}
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center}
+.btn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+.zone{display:grid;grid-template-columns:14px minmax(0,1fr) minmax(0,1.3fr) 44px;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.zone:first-child{border-top:0}
+.dot{width:12px;height:12px;border-radius:50%;background:var(--grn)}
+.dot.lit{background:var(--amb)}.dot.on{background:var(--red);box-shadow:0 0 8px var(--red)}
+.meter{grid-column:2/4;height:6px;background:#0b1012;border-radius:3px;position:relative;overflow:hidden}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:var(--amb);width:0}
+.meter u{position:absolute;top:-2px;bottom:-2px;width:2px;background:#fff}
+.zone button{min-height:36px;padding:4px;background:transparent;border-color:transparent;color:var(--mute)}
+.empty{color:var(--mute);font-size:14px}
+.set{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:14px}
+.set input[type=range]{padding:0}
+.set output{min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
+#log{list-style:none;margin:0;padding:0;max-height:180px;overflow:auto;font-size:13px}
+#log li{padding:4px 0;border-top:1px solid var(--line)}
+#log .on{color:#ff8f8b}#log .off{color:var(--grn)}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+#msg{color:var(--amb);font-size:13px;margin:8px 0 0}
+details summary{cursor:pointer;font-weight:700}
+.sensors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sensors button{display:flex;align-items:center;gap:10px;text-align:left}
+.sensors small{display:block;font-weight:400;color:var(--mute);font-size:12px}
+.sensors button[aria-pressed=true] small{color:#06151e}
+.lamp{flex:none;width:16px;height:16px;border-radius:50%;background:#3a4549;border:2px solid #56666b}
+button[aria-pressed=true] .lamp{background:#ffd23a;border-color:#fff3b0;box-shadow:0 0 10px #ffd23a}
+#trigInfo{font-weight:600;color:var(--ink)}
+#trigInfo.on{color:#ff8f8b}
+#refThumb{display:block;width:100%;max-width:220px;border-radius:6px;border:1px solid var(--line);margin-top:8px}
+#log .sys{color:#9fd3f5}
+</style>
+
+<header class="bar">
+  <h1>LED 화재구역 감시</h1>
+  <span class="pill" id="pill">대기</span>
+</header>
+
+<main class="app">
+  <section class="stage">
+    <canvas id="cv" width="640" height="420"></canvas>
+    <video id="vid" playsinline muted loop hidden></video>
+    <div class="hint" id="hint">카메라 또는 데모 패널을 켜세요</div>
+    <div id="alarm" hidden><b>화재 발생</b><div class="zs" id="alarmZones"></div><button id="mute">확인 · 소리 끄기</button></div>
+  </section>
+
+  <aside class="side">
+    <div class="card">
+      <h2>영상 소스</h2>
+      <div class="row">
+        <label class="btn primary">동영상 촬영<input type="file" id="fileCap" accept="video/*" capture="environment"></label>
+        <button id="srcCam">실시간 카메라</button>
+        <label class="btn">파일 열기<input type="file" id="fileOpen" accept="video/*,image/*"></label>
+        <button id="srcDemo">데모 패널</button>
+      </div>
+      <div class="row" id="vidCtl" hidden style="margin-top:10px;align-items:center;flex-wrap:nowrap">
+        <button id="vPlay" style="flex:none">일시정지</button>
+        <input type="range" id="vSeek" min="0" max="1000" value="0" aria-label="영상 위치" style="flex:1;padding:0">
+        <output id="vTime" style="flex:none;font-variant-numeric:tabular-nums;font-size:13px">0:00</output>
+      </div>
+      <p class="note" id="vidTip" hidden>영상을 멈춰서 소등 장면에서 ①, 램프시험 장면에서 ②를 누르세요.</p>
+      <p id="msg" hidden></p>
+      <div class="row" id="demoCtl" hidden style="margin-top:10px">
+        <button data-d="lamp" aria-pressed="false">램프시험</button>
+        <button data-d="z3" aria-pressed="false">3구역 화재</button>
+        <button data-d="z11" aria-pressed="false">11구역 점멸</button>
+        <button data-d="glare" aria-pressed="false">반사광</button>
+        <button data-d="shake" aria-pressed="false">위치 틀어짐</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>센서 연동 <span class="empty">시뮬레이션</span></h2>
+      <div class="sensors">
+        <button id="sLux" aria-pressed="false"><span class="lamp"></span><span>조도센서<small>대표화재램프</small></span></button>
+        <button id="sCur" aria-pressed="false"><span class="lamp"></span><span>전류센서<small>주경종 선로</small></span></button>
+      </div>
+      <p class="note" id="trigInfo"></p>
+      <div class="set" style="margin-top:8px">
+        <label for="tAuto">두 센서 동작 시 카메라 ON + 구역 인식</label><input type="checkbox" id="tAuto" style="width:22px;height:22px">
+        <label for="tHold">센서 해제 후 카메라 유지</label><output id="oHold"></output>
+        <input type="range" id="tHold" min="0" max="120" step="5" style="grid-column:1/3">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>설정 순서</h2>
+      <div class="steps">
+        <button id="bRef">① 기준 사진 촬영<small>화재 표시 없는 평상시</small></button>
+        <button id="bAuto">② 램프시험 자동검출<small>램프시험 누른 상태에서</small></button>
+        <button id="bDraw" aria-pressed="false">구역 직접 그리기<small>영상 위를 드래그</small></button>
+        <button id="bMon" class="go">③ 감시 시작<small>점등 시 알림</small></button>
+      </div>
+      <p class="note" id="refInfo"></p>
+      <img id="refThumb" alt="기준 사진" hidden>
+    </div>
+
+    <div class="card">
+      <h2>구역 <span id="zcount" class="empty"></span> <button id="bUndo" hidden style="float:right;min-height:32px;padding:2px 10px">되돌리기</button></h2>
+      <div id="zones"></div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>판정 설정 · 수신기 프로필</summary>
+        <div class="set" style="margin-top:12px">
+          <label for="tColor">LED 색상</label>
+          <select id="tColor" style="width:auto"><option value="red">적색</option><option value="orange">주황</option><option value="yellow">황색</option><option value="green">녹색</option><option value="any">색 무관(밝기)</option></select>
+          <label for="tRatio">점등 픽셀 비율</label><output id="oRatio"></output>
+          <input type="range" id="tRatio" min="0.02" max="0.5" step="0.01" style="grid-column:1/3">
+          <label for="tV">최소 밝기</label><output id="oV"></output>
+          <input type="range" id="tV" min="60" max="250" step="5" style="grid-column:1/3">
+          <label for="tOn">화재 확정 (최근 15프레임 중)</label><output id="oOn"></output>
+          <input type="range" id="tOn" min="1" max="15" step="1" style="grid-column:1/3">
+          <label for="tOff">복구 판정 소등 시간(초)</label><output id="oOff"></output>
+          <input type="range" id="tOff" min="1" max="30" step="1" style="grid-column:1/3">
+          <label for="tDV">기준 사진 대비 밝기 증가</label><output id="oDV"></output>
+          <input type="range" id="tDV" min="10" max="150" step="5" style="grid-column:1/3">
+          <label for="tAlign">위치 이동 자동보정</label><input type="checkbox" id="tAlign" style="width:22px;height:22px">
+        </div>
+        <div class="set" style="margin-top:14px">
+          <label for="pSel">프로필 (브랜드/모델)</label><span></span>
+          <select id="pSel" style="grid-column:1/3"></select>
+          <input id="pName" placeholder="프로필 이름" style="grid-column:1/3">
+          <div class="row" style="grid-column:1/3"><button id="pNew">새 프로필</button><button id="pDel">삭제</button></div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <h2>이벤트 기록</h2>
+      <ul id="log"><li class="empty">아직 이벤트가 없습니다</li></ul>
+    </div>
+  </aside>
+</main>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const KEY = 'ledfire.v1';
+const cv = $('#cv'), ctx = cv.getContext('2d', {willReadFrequently: true});
+const vid = $('#vid');
+const img = new Image();
+const sm = document.createElement('canvas'), smx = sm.getContext('2d', {willReadFrequently: true});
+const demo = document.createElement('canvas'); demo.width = 640; demo.height = 420;
+const dctx = demo.getContext('2d');
+const DEF = {color: 'red', minRatio: 0.08, minDelta: 0.06, vMin: 150, sMin: 0.35, dV: 40, win: 15, onCount: 4, offSec: 4, align: true, auto: true, holdSec: 10};
+const demoState = {lamp: false, z3: false, z11: false, glare: false, shake: false};
+
+let store = {cur: 'p1', profiles: {}};
+let src = null, stream = null, monitoring = false, frameN = 0, lastT = 0;
+let off = {x: 0, y: 0}, refData = null, refGray = null, curData = null;
+let rt = {}, drawing = null, undoZones = null, audio = null, muted = false, wakeLock = null;
+let camOff = false, frameGain = 1, refMean = 0;
+const trig = {lux: false, cur: false, wasBoth: false, timer: null, offAt: 0};
+
+function newProfile(name) { return {name, zones: [], th: {...DEF}, ref: null}; }
+function load() {
+  try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.profiles) store = s; } catch (e) {}
+  if (!store.profiles[store.cur]) { store.profiles = {p1: newProfile('기본 수신기')}; store.cur = 'p1'; }
+  for (const p of Object.values(store.profiles)) p.th = {...DEF, ...p.th};
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
+const P = () => store.profiles[store.cur];
+const R = id => rt[id] || (rt[id] = {hist: [], trans: [], prev: false, active: false, lastLit: 0, ratio: 0, lit: false, blink: false});
+
+function toB64(u8) { let s = ''; for (let i = 0; i < u8.length; i += 8192) s += String.fromCharCode.apply(null, u8.subarray(i, i + 8192)); return btoa(s); }
+function fromB64(b) { const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+function msg(t) { const m = $('#msg'); m.textContent = t || ''; m.hidden = !t; }
+function hint(t) { $('#hint').textContent = t; $('#hint').hidden = !t; }
+
+/* ---------- 영상 소스 ---------- */
+function stopStream() { if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; } }
+async function startCam(auto) {
+  msg(''); stopStream();
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (auto === true) { msg('이 주소에서는 실시간 카메라를 쓸 수 없어요. 데모 패널이나 동영상을 먼저 선택하세요.'); return false; }
+    msg('이 주소에서는 실시간 카메라를 쓸 수 없어 동영상 촬영으로 열어요. 수신기를 10초 이상 찍은 뒤 확인을 누르세요.');
+    $('#fileCap').click();
+    return;
+  }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}, height: {ideal: 720}}, audio: false});
+    vid.srcObject = stream; vid.removeAttribute('src'); await vid.play(); setSrc('cam'); return true;
+  } catch (e) {
+    msg('실시간 카메라가 막혀 있어요. 빨간 "동영상 촬영" 버튼으로 수신기를 찍으면 바로 분석해요.');
+    try { $('#fileCap').click(); } catch (e2) {}
+  }
+}
+function openFile(f) {
+  if (!f) return;
+  stopStream(); msg(''); camOff = false;
+  const url = URL.createObjectURL(f);
+  const isImg = (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|heic|gif|bmp)$/i.test(f.name || '');
+  if (isImg) { img.onload = () => setSrc('image'); img.onerror = () => msg('사진을 열 수 없어요 (HEIC는 JPG로 바꿔 주세요)'); img.src = url; return; }
+  vid.srcObject = null;
+  vid.muted = true; vid.setAttribute('muted', ''); vid.setAttribute('playsinline', ''); vid.loop = true;
+  vid.onerror = () => msg('이 영상 형식은 재생이 안 돼요. 카메라 설정에서 동영상 포맷을 "호환성 우선(H.264)"으로 바꾸고 다시 찍어 주세요.');
+  vid.onloadeddata = () => { vid.play().catch(() => {}); setSrc('video'); msg('영상 분석 중이에요. 영상은 반복 재생돼요.'); };
+  vid.src = url; vid.load();
+}
+function setSrc(s) {
+  src = s;
+  $('#srcCam').setAttribute('aria-pressed', s === 'cam');
+  $('#srcDemo').setAttribute('aria-pressed', s === 'demo');
+  $('#demoCtl').hidden = s !== 'demo';
+  $('#vidCtl').hidden = $('#vidTip').hidden = s !== 'video';
+  hint(P().zones.length ? '' : '① 소등 상태에서 기준 저장 → ② 램프시험 자동검출 (또는 직접 그리기)');
+}
+function frameSource() {
+  if (camOff) return null;
+  if (src === 'cam' || src === 'video') return vid.readyState >= 2 && vid.videoWidth ? vid : null;
+  if (src === 'image') return img.naturalWidth ? img : null;
+  if (src === 'demo') { drawDemo(performance.now()); return demo; }
+  return null;
+}
+function srcSize(s) { return s === vid ? [vid.videoWidth, vid.videoHeight] : s === img ? [img.naturalWidth, img.naturalHeight] : [s.width, s.height]; }
+
+/* ---------- 데모 패널 ---------- */
+function drawDemo(t) {
+  const c = dctx, d = demoState;
+  c.fillStyle = '#5b6266'; c.fillRect(0, 0, 640, 420);
+  const ox = d.shake ? 26 + 3 * Math.sin(t / 300) : 0, oy = d.shake ? -14 + 3 * Math.cos(t / 370) : 0;
+  c.save(); c.translate(ox, oy);
+  c.fillStyle = '#c8ccce'; c.fillRect(40, 30, 560, 360);
+  c.fillStyle = '#1f3d6e'; c.fillRect(40, 30, 560, 44);
+  c.fillStyle = '#fff'; c.font = 'bold 20px sans-serif'; c.fillText('FIRE ALARM CONTROL PANEL', 58, 60);
+  c.font = '13px sans-serif'; c.fillText('P-TYPE  SIM-16', 480, 58);
+  for (let i = 0; i < 16; i++) {
+    const cx = 85 + (i % 8) * 67, cy = 130 + Math.floor(i / 8) * 110;
+    c.strokeStyle = '#8f9496'; c.lineWidth = 1.5; c.strokeRect(cx - 28, cy - 34, 56, 84);
+    c.fillStyle = '#222'; c.font = '11px sans-serif'; c.fillText('ZONE ' + String(i + 1).padStart(2, '0'), cx - 25, cy - 18);
+    let on = d.lamp || (i === 2 && d.z3) || (i === 10 && d.z11 && Math.floor(t / 500) % 2 === 0);
+    if (on) {
+      const g = c.createRadialGradient(cx, cy, 2, cx, cy, 16);
+      g.addColorStop(0, '#ffe0e0'); g.addColorStop(.35, '#ff2a2a'); g.addColorStop(1, 'rgba(255,40,40,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(cx, cy, 16, 0, 7); c.fill();
+    } else { c.fillStyle = '#6e1e28'; c.beginPath(); c.arc(cx, cy, 8, 0, 7); c.fill(); }
+    c.fillStyle = '#555'; c.beginPath(); c.arc(cx, cy + 32, 4, 0, 7); c.fill();
+  }
+  ['RESET', 'LAMP TEST', 'BELL STOP', 'SWITCH'].forEach((n, j) => { c.fillStyle = '#4b5052'; c.fillRect(70 + j * 110, 335, 90, 34); c.fillStyle = '#eee'; c.font = '11px sans-serif'; c.fillText(n, 78 + j * 110, 357); });
+  c.fillStyle = '#3ce35a'; c.beginPath(); c.arc(560, 352, 7, 0, 7); c.fill();
+  if (d.glare) { const g = c.createRadialGradient(353, 130, 4, 353, 130, 40); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(300, 80, 110, 100); }
+  c.restore();
+}
+
+/* ---------- 판정 ---------- */
+function roiPx(z) { const W = cv.width, H = cv.height; return [z.r[0] * W + off.x, z.r[1] * H + off.y, z.r[2] * W, z.r[3] * H]; }
+function hueOk(h, color) {
+  if (color === 'red') return h <= 20 || h >= 340;
+  if (color === 'orange') return h >= 16 && h <= 44;
+  if (color === 'yellow') return h >= 40 && h <= 70;
+  if (color === 'green') return h >= 80 && h <= 170;
+  return true;
+}
+function pixOk(d, i, th) {
+  const r = d[i], g = d[i + 1], b = d[i + 2];
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  if (mx < th.vMin) return false;
+  if (th.color === 'any') return true;
+  if ((mx - mn) / mx < th.sMin) return false;
+  let h;
+  if (mx === r) h = 60 * (((g - b) / (mx - mn)) % 6);
+  else if (mx === g) h = 60 * ((b - r) / (mx - mn) + 2);
+  else h = 60 * ((r - g) / (mx - mn) + 4);
+  if (h < 0) h += 360;
+  return hueOk(h, th.color);
+}
+function measure(data, z, th, o, cmp) {
+  const W = cv.width, H = cv.height, d = data.data;
+  const rd = cmp && refData && refData.width === W && refData.height === H ? refData.data : null;
+  const x0 = Math.max(0, Math.round(z.r[0] * W + o.x)), y0 = Math.max(0, Math.round(z.r[1] * H + o.y));
+  const x1 = Math.min(W, Math.round((z.r[0] + z.r[2]) * W + o.x)), y1 = Math.min(H, Math.round((z.r[1] + z.r[3]) * H + o.y));
+  let n = 0, c = 0;
+  const g = frameGain, red = th.color === 'red';
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    n++;
+    const i = (y * W + x) * 4;
+    const redDom = red && d[i] >= th.vMin * 0.8 && d[i] > d[i + 1] * 1.25 && d[i] > d[i + 2] * 1.25;
+    const colorOk = pixOk(d, i, th) || redDom;
+    if (!rd) { if (colorOk) c++; continue; }
+    const rx = Math.round(x - o.x), ry = Math.round(y - o.y);
+    if (rx < 0 || ry < 0 || rx >= W || ry >= H) continue;
+    const j = (ry * W + rx) * 4;
+    const dv = Math.max(d[i], d[i + 1], d[i + 2]) - Math.max(rd[j], rd[j + 1], rd[j + 2]) * g;
+    const dr = d[i] - rd[j] * g;
+    if (colorOk && (dv >= th.dV || dr >= th.dV)) c++;  /* 기준 사진보다 밝아진 LED색 픽셀만 */
+  }
+  return n ? c / n : 0;
+}
+function grayNow(w, h) {
+  sm.width = w; sm.height = h; smx.drawImage(cv, 0, 0, w, h);
+  const d = smx.getImageData(0, 0, w, h).data, g = new Uint8Array(w * h);
+  for (let i = 0; i < w * h; i++) g[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
+  return g;
+}
+function align() {
+  const r = P().ref;
+  if (!r || r.W !== cv.width || r.H !== cv.height) return;
+  if (!refGray) refGray = fromB64(r.g);
+  const w = r.w, h = r.h, S = 14, g = grayNow(w, h), rg = refGray;
+  let mg = 0, mr = 0, k = 0;
+  for (let i = 0; i < w * h; i += 3) { mg += g[i]; mr += rg[i]; k++; }
+  const db = Math.round((mg - mr) / k);
+  let best = Infinity, bx = 0, by = 0;
+  for (let dy = -S; dy <= S; dy++) for (let dx = -S; dx <= S; dx++) {
+    let sum = 0;
+    for (let y = S; y < h - S && sum < best; y += 2) {
+      const ro = y * w, co = (y + dy) * w + dx;
+      for (let x = S; x < w - S; x += 2) sum += Math.abs(g[co + x] - db - rg[ro + x]);
+    }
+    if (sum < best) { best = sum; bx = dx; by = dy; }
+  }
+  off.x = bx * (cv.width / w); off.y = by * (cv.height / h);
+}
+function analyze(t) {
+  const p = P(), th = p.th;
+  for (const z of p.zones) {
+    const s = R(z.id);
+    s.ratio = measure(curData, z, th, off, true);
+    s.lit = s.ratio >= th.minRatio && s.ratio - (refData ? 0 : (z.base || 0)) >= th.minDelta;
+    if (!monitoring) continue;
+    s.hist.push(s.lit); if (s.hist.length > th.win) s.hist.shift();
+    if (s.lit !== s.prev) { s.trans.push(t); s.prev = s.lit; }
+    s.trans = s.trans.filter(x => t - x < th.offSec * 1000 + 1500);
+    if (s.lit) s.lastLit = t;
+    const blink = s.trans.length >= 4, cnt = s.hist.filter(Boolean).length;
+    if (!s.active && cnt >= th.onCount) { s.active = true; s.blink = blink; logEv('on', z, s); muted = false; }
+    else if (s.active && t - s.lastLit >= th.offSec * 1000) { s.active = false; s.blink = false; logEv('off', z, s); }
+    else if (s.active && blink && !s.blink && s.lit) { s.blink = true; logEv('mode', z, s); }
+  }
+  updateAlarm(); updateBars();
+}
+
+/* ---------- 그리기 ---------- */
+function drawOverlay() {
+  const p = P();
+  ctx.lineWidth = 2; ctx.font = 'bold 12px sans-serif';
+  for (const z of p.zones) {
+    const s = R(z.id), [x, y, w, h] = roiPx(z);
+    const col = s.active ? '#ff3b30' : s.lit ? '#f2a33a' : '#2fbf71';
+    ctx.strokeStyle = col; ctx.lineWidth = s.active ? 4 : 2; ctx.strokeRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; const lbl = z.name; const tw = ctx.measureText(lbl).width + 6;
+    ctx.fillRect(x, y - 16, tw, 15); ctx.fillStyle = col; ctx.fillText(lbl, x + 3, y - 4);
+  }
+  if (drawing) { ctx.setLineDash([6, 4]); ctx.strokeStyle = '#4aa3df'; ctx.lineWidth = 2; ctx.strokeRect(drawing.x0, drawing.y0, drawing.x1 - drawing.x0, drawing.y1 - drawing.y0); ctx.setLineDash([]); }
+  if (p.th.align && p.ref && (off.x || off.y)) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(cv.width - 150, 6, 144, 20); ctx.fillStyle = '#9fd3f5'; ctx.fillText(`보정 ${Math.round(off.x)}, ${Math.round(off.y)}px`, cv.width - 144, 20); }
+}
+function meanV(id) { const d = id.data; let s = 0, k = 0; for (let i = 0; i < d.length; i += 4 * 37) { s += Math.max(d[i], d[i + 1], d[i + 2]); k++; } return k ? s / k : 0; }
+function drawStandby() {
+  ctx.fillStyle = '#0b1012'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = '#9fb0b5'; ctx.font = 'bold 18px sans-serif'; ctx.fillText('카메라 OFF · 센서 대기 중', 20, 36);
+  ctx.font = '14px sans-serif'; ctx.fillText('조도센서 + 전류센서가 모두 동작하면 켜집니다', 20, 62);
+}
+function drawIdle() {
+  ctx.fillStyle = '#0b1012'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillStyle = '#6f8287'; ctx.font = '16px sans-serif'; ctx.fillText('영상 소스를 선택하세요', 20, 34);
+}
+function tick(t) {
+  requestAnimationFrame(tick);
+  if (t - lastT < 90) return;
+  lastT = t;
+  const s = frameSource();
+  if (!s) { if (camOff) drawStandby(); else if (!src) drawIdle(); return; }
+  const [sw, sh] = srcSize(s); if (!sw || !sh) return;
+  const W = 640, H = Math.round(640 * sh / sw);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  ctx.drawImage(s, 0, 0, W, H);
+  curData = ctx.getImageData(0, 0, W, H);
+  frameGain = refMean ? Math.min(2, Math.max(0.5, meanV(curData) / refMean)) : 1;
+  if (P().th.align && P().ref && frameN % 2 === 0) align();
+  if (!P().th.align) { off.x = 0; off.y = 0; }
+  frameN++;
+  analyze(t);
+  drawOverlay();
+}
+
+/* ---------- 기준 / 자동검출 ---------- */
+function saveRef() {
+  if (!curData) { msg('먼저 영상 소스를 켜세요'); return; }
+  const W = cv.width, H = cv.height, w = Math.round(W / 4), h = Math.round(H / 4);
+  ctx.putImageData(curData, 0, 0);
+  const g = grayNow(w, h);
+  P().ref = {W, H, w, h, g: toB64(g)}; refGray = g;
+  refData = new ImageData(new Uint8ClampedArray(curData.data), W, H);
+  refMean = meanV(refData);
+  P().ref.img = cv.toDataURL('image/jpeg', 0.92);
+  off = {x: 0, y: 0};
+  for (const z of P().zones) z.base = measure(refData, z, P().th, off);
+  rt = {}; save(); refInfo(); msg('기준 사진을 저장했어요. 이제 이 사진보다 밝아진 LED만 점등으로 판정해요.');
+}
+function autoDetect() {
+  if (!curData) { msg('먼저 영상 소스를 켜세요'); return; }
+  const W = cv.width, H = cv.height, th = P().th, d = curData.data, step = 2;
+  const ref = refData && refData.width === W && refData.height === H ? refData.data : null;
+  const gw = Math.floor(W / step), gh = Math.floor(H / step), m = new Uint8Array(gw * gh);
+  for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+    const i = ((y * step) * W + x * step) * 4;
+    if (pixOk(d, i, th) && !(ref && pixOk(ref, i, th))) m[y * gw + x] = 1;
+  }
+  const boxes = [], stack = [];
+  for (let s0 = 0; s0 < m.length; s0++) {
+    if (m[s0] !== 1) continue;
+    let minx = 1e9, miny = 1e9, maxx = -1, maxy = -1, area = 0;
+    m[s0] = 2; stack.push(s0);
+    while (stack.length) {
+      const k = stack.pop(), x = k % gw, y = (k - x) / gw; area++;
+      if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y;
+      for (const n of [k - 1, k + 1, k - gw, k + gw]) {
+        if (n < 0 || n >= m.length || m[n] !== 1) continue;
+        if ((n === k - 1 && x === 0) || (n === k + 1 && x === gw - 1)) continue;
+        m[n] = 2; stack.push(n);
+      }
+    }
+    const bw = maxx - minx + 1, bh = maxy - miny + 1;
+    if (area < 3 || area > 2500 || Math.max(bw, bh) > 3 * Math.min(bw, bh)) continue;
+    const size = Math.max(14, Math.max(bw, bh) * step * 1.7);
+    boxes.push({cx: (minx + maxx + 1) / 2 * step, cy: (miny + maxy + 1) / 2 * step, s: size});
+  }
+  if (!boxes.length) { msg('점등된 LED를 찾지 못했어요. 램프시험을 누른 상태인지, 색상 설정이 맞는지 확인하세요.'); return; }
+  const tol = boxes.map(b => b.s).sort((a, b) => a - b)[Math.floor(boxes.length / 2)] * 0.6;
+  boxes.sort((a, b) => a.cy - b.cy);
+  const rows = []; let cur = [boxes[0]];
+  for (const b of boxes.slice(1)) { if (Math.abs(b.cy - cur[cur.length - 1].cy) <= tol) cur.push(b); else { rows.push(cur); cur = [b]; } }
+  rows.push(cur);
+  const ordered = rows.flatMap(r => r.sort((a, b) => a.cx - b.cx));
+  undoZones = JSON.parse(JSON.stringify(P().zones));
+  P().zones = ordered.map((b, i) => {
+    const z = {id: 'z' + Date.now().toString(36) + i, name: (i + 1) + '구역', loc: '',
+      r: [(b.cx - b.s / 2 - off.x) / W, (b.cy - b.s / 2 - off.y) / H, b.s / W, b.s / H]};
+    z.base = refData ? measure(refData, z, th, {x: 0, y: 0}) : 0;
+    return z;
+  });
+  rt = {}; save(); renderZones(); msg(`${ordered.length}개 LED를 찾았어요. 구역 이름과 위치를 입력하세요.`); hint('');
+}
+function loadRefImage() {
+  const r = P().ref;
+  refData = null; refMean = 0;
+  if (!r || !r.img) return;
+  const im = new Image();
+  im.onload = () => {
+    const c = document.createElement('canvas'); c.width = r.W; c.height = r.H;
+    const x = c.getContext('2d', {willReadFrequently: true}); x.drawImage(im, 0, 0, r.W, r.H);
+    refData = x.getImageData(0, 0, r.W, r.H); refMean = meanV(refData);
+  };
+  im.src = r.img;
+}
+function refInfo() {
+  const r = P().ref, th = $('#refThumb');
+  th.hidden = !(r && r.img); if (r && r.img) th.src = r.img;
+  $('#refInfo').textContent = r ? `기준 사진 저장됨 (${r.W}×${r.H}). 카메라 위치가 바뀌면 다시 찍으세요.` : '기준 사진이 없어요. 화재 표시가 없는 평상시에 ①을 누르세요.';
+}
+
+/* ---------- 구역 목록 ---------- */
+function renderZones() {
+  const box = $('#zones'), zs = P().zones;
+  $('#zcount').textContent = zs.length ? `${zs.length}개` : '';
+  $('#bUndo').hidden = !undoZones;
+  box.textContent = '';
+  if (!zs.length) { const p = document.createElement('p'); p.className = 'empty'; p.textContent = '②자동검출 또는 직접 그리기로 구역을 추가하세요'; box.append(p); return; }
+  zs.forEach((z, idx) => {
+    const row = document.createElement('div'); row.className = 'zone'; row.dataset.id = z.id;
+    row.innerHTML = '<span class="dot"></span><input class="zn" aria-label="구역명"><input class="zl" aria-label="설치 위치" placeholder="설치 위치"><button title="삭제" aria-label="삭제">✕</button><div class="meter"><i></i><u></u></div>';
+    const zn = row.querySelector('.zn'), zl = row.querySelector('.zl');
+    zn.value = z.name; zl.value = z.loc || '';
+    zn.onchange = () => { z.name = zn.value.trim() || (idx + 1) + '구역'; save(); };
+    zl.onchange = () => { z.loc = zl.value.trim(); save(); };
+    row.querySelector('button').onclick = () => { undoZones = JSON.parse(JSON.stringify(zs)); P().zones = zs.filter(q => q !== z); delete rt[z.id]; save(); renderZones(); };
+    box.append(row);
+  });
+  updateBars();
+}
+function updateBars() {
+  const th = P().th;
+  for (const row of document.querySelectorAll('.zone')) {
+    const s = R(row.dataset.id);
+    row.querySelector('.dot').className = 'dot' + (s.active ? ' on' : s.lit ? ' lit' : '');
+    row.querySelector('.meter i').style.width = Math.min(100, s.ratio * 200) + '%';
+    row.querySelector('.meter u').style.left = Math.min(100, th.minRatio * 200) + '%';
+  }
+}
+
+/* ---------- 알림 ---------- */
+function fmtTime() { const d = new Date(); return [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0')).join(':'); }
+function logEv(type, z, s) {
+  const ul = $('#log'); if (ul.querySelector('.empty')) ul.textContent = '';
+  const loc = z.loc ? ` (${z.loc})` : '';
+  const txt = type === 'on' ? `화재 발생: ${z.name}${loc}, LED ${s.blink ? '점멸' : '점등'}`
+    : type === 'off' ? `복구: ${z.name}${loc}` : `표시 변경: ${z.name}${loc}, ${s.blink ? '점멸' : '점등'}`;
+  const li = document.createElement('li'); li.className = type; li.textContent = `${fmtTime()}  ${txt}`;
+  ul.prepend(li);
+  if (type === 'on') { try { navigator.vibrate && navigator.vibrate([400, 200, 400]); } catch (e) {} }
+}
+function activeZones() { return P().zones.filter(z => R(z.id).active); }
+function updateAlarm() {
+  const act = activeZones(), pill = $('#pill');
+  $('#alarm').hidden = !act.length || muted;
+  $('#alarmZones').textContent = act.map(z => `${z.name}${z.loc ? ' · ' + z.loc : ''}${R(z.id).blink ? ' (점멸)' : ''}`).join('\n');
+  $('#alarmZones').style.whiteSpace = 'pre-line';
+  pill.className = 'pill' + (act.length ? ' fire' : monitoring ? ' mon' : '');
+  pill.textContent = act.length ? `화재 ${act.map(z => z.name).join(', ')}` : monitoring ? '감시 중' : '대기';
+}
+function beep() {
+  if (!audio || muted || !activeZones().length) return;
+  try {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'square'; o.frequency.value = 880; g.gain.value = 0.15;
+    o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.35);
+  } catch (e) {}
+}
+setInterval(beep, 1000);
+function unlockAudio() { if (!audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (audio && audio.state === 'suspended') audio.resume().catch(() => {}); }
+
+function toggleMon() { unlockAudio(); return setMon(!monitoring); }
+async function setMon(on) {
+  if (on === monitoring) return;
+  monitoring = on;
+  rt = {};
+  const b = $('#bMon');
+  b.className = monitoring ? 'stop' : 'go';
+  b.innerHTML = monitoring ? '감시 정지<small>알림 중지</small>' : '③ 감시 시작<small>점등 시 알림</small>';
+  if (monitoring) {
+    if (!P().zones.length) msg('구역이 없어요. ②자동검출이나 직접 그리기로 먼저 추가하세요.');
+    try { wakeLock = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch (e) { wakeLock = null; }
+  } else if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  updateAlarm(); updateBars();
+}
+
+/* ---------- 센서 트리거 (조도 AND 전류) ---------- */
+function logSys(t) { const ul = $('#log'); if (ul.querySelector('.empty')) ul.textContent = ''; const li = document.createElement('li'); li.className = 'sys'; li.textContent = `${fmtTime()}  ${t}`; ul.prepend(li); }
+async function cameraOn() {
+  camOff = false;
+  if (!src || src === 'cam') { const ok = await startCam(true); if (!ok && !src) { setSrc('demo'); logSys('실시간 카메라를 쓸 수 없어 데모 패널로 시작'); } }
+  else if (src === 'video') vid.play().catch(() => {});
+}
+function cameraOff() {
+  camOff = true; trig.timer = null; trig.offAt = 0;
+  if (src === 'cam') stopStream();
+  if (src === 'video') vid.pause();
+  setMon(false);
+  logSys('센서 해제 → 카메라 OFF (대기)');
+  trigInfo();
+}
+function trigInfo() {
+  const el = $('#trigInfo'), both = trig.lux && trig.cur;
+  $('#sLux').setAttribute('aria-pressed', trig.lux); $('#sCur').setAttribute('aria-pressed', trig.cur);
+  let t;
+  if (!P().th.auto) t = '센서 연동 꺼짐 (수동 모드)';
+  else if (both) t = '두 센서 동작 → 카메라 ON, 경계구역 인식 중';
+  else if (trig.offAt) t = `센서 해제됨 · ${Math.max(0, Math.ceil((trig.offAt - Date.now()) / 1000))}초 후 카메라 OFF`;
+  else if (camOff) t = '카메라 OFF · 두 센서가 모두 동작하면 켜져요';
+  else t = '대기 · 조도센서와 전류센서가 모두 동작하면 인식을 시작해요';
+  el.textContent = t; el.className = 'note' + (both && P().th.auto ? ' on' : '');
+}
+setInterval(() => { if (trig.offAt) trigInfo(); }, 1000);
+function evalTrigger() {
+  const both = trig.lux && trig.cur, th = P().th;
+  if (th.auto) {
+    if (both && !trig.wasBoth) {
+      clearTimeout(trig.timer); trig.timer = null; trig.offAt = 0;
+      unlockAudio();
+      logSys('조도센서 + 전류센서 동작 → 카메라 ON, 경계구역 인식 시작');
+      cameraOn(); setMon(true);
+    } else if (!both && trig.wasBoth && !camOff) {
+      clearTimeout(trig.timer);
+      if (th.holdSec <= 0) cameraOff();
+      else { trig.offAt = Date.now() + th.holdSec * 1000; trig.timer = setTimeout(cameraOff, th.holdSec * 1000); }
+    }
+  }
+  trig.wasBoth = both;
+  trigInfo();
+}
+$('#sLux').onclick = () => { trig.lux = !trig.lux; logSys(`조도센서(대표화재램프) ${trig.lux ? '감지' : '해제'}`); evalTrigger(); };
+$('#sCur').onclick = () => { trig.cur = !trig.cur; logSys(`전류센서(주경종) ${trig.cur ? '감지' : '해제'}`); evalTrigger(); };
+
+/* ---------- 직접 그리기 ---------- */
+function cvPt(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; }
+cv.addEventListener('pointerdown', e => {
+  if ($('#bDraw').getAttribute('aria-pressed') !== 'true' || !src) return;
+  const [x, y] = cvPt(e); drawing = {x0: x, y0: y, x1: x, y1: y}; cv.setPointerCapture(e.pointerId); e.preventDefault();
+});
+cv.addEventListener('pointermove', e => { if (!drawing) return; const [x, y] = cvPt(e); drawing.x1 = x; drawing.y1 = y; });
+cv.addEventListener('pointerup', () => {
+  if (!drawing) return;
+  const d = drawing; drawing = null;
+  const x = Math.min(d.x0, d.x1), y = Math.min(d.y0, d.y1), w = Math.abs(d.x1 - d.x0), h = Math.abs(d.y1 - d.y0);
+  if (w < 6 || h < 6) return;
+  const W = cv.width, H = cv.height, n = P().zones.length + 1;
+  const z = {id: 'z' + Date.now().toString(36), name: n + '구역', loc: '', r: [(x - off.x) / W, (y - off.y) / H, w / W, h / H]};
+  const base = refData && refData.width === W ? refData : curData;
+  z.base = base ? measure(base, z, P().th, base === refData ? {x: 0, y: 0} : off) : 0;
+  undoZones = JSON.parse(JSON.stringify(P().zones));
+  P().zones.push(z); save(); renderZones(); hint('');
+  const inputs = document.querySelectorAll('.zone .zn'); if (inputs.length) inputs[inputs.length - 1].select();
+});
+
+/* ---------- 설정 / 프로필 ---------- */
+function bindSettings() {
+  const th = P().th;
+  const map = [['tRatio', 'minRatio', 'oRatio', v => Math.round(v * 100) + '%'], ['tV', 'vMin', 'oV', v => v], ['tOn', 'onCount', 'oOn', v => v + '회'], ['tOff', 'offSec', 'oOff', v => v + '초'], ['tDV', 'dV', 'oDV', v => '+' + v], ['tHold', 'holdSec', 'oHold', v => v + '초']];
+  for (const [id, key, out, f] of map) {
+    const el = $('#' + id); el.value = th[key]; $('#' + out).textContent = f(th[key]);
+    el.oninput = () => { th[key] = parseFloat(el.value); $('#' + out).textContent = f(th[key]); save(); };
+  }
+  $('#tColor').value = th.color; $('#tColor').onchange = () => { th.color = $('#tColor').value; save(); };
+  $('#tAuto').checked = th.auto; $('#tAuto').onchange = () => { th.auto = $('#tAuto').checked; save(); trigInfo(); };
+  $('#tAlign').checked = th.align; $('#tAlign').onchange = () => { th.align = $('#tAlign').checked; save(); };
+  const sel = $('#pSel'); sel.textContent = '';
+  for (const [id, p] of Object.entries(store.profiles)) { const o = document.createElement('option'); o.value = id; o.textContent = p.name; sel.append(o); }
+  sel.value = store.cur; $('#pName').value = P().name;
+  $('#pDel').disabled = Object.keys(store.profiles).length < 2; $('#pDel').textContent = '삭제';
+}
+function switchProfile(id) { store.cur = id; rt = {}; refData = null; refGray = null; off = {x: 0, y: 0}; undoZones = null; save(); bindSettings(); renderZones(); refInfo(); loadRefImage(); trigInfo(); }
+$('#pSel').onchange = () => switchProfile($('#pSel').value);
+$('#pName').onchange = () => { P().name = $('#pName').value.trim() || '이름 없음'; save(); bindSettings(); };
+$('#pNew').onclick = () => { const id = 'p' + Date.now().toString(36); store.profiles[id] = newProfile('새 수신기 ' + Object.keys(store.profiles).length); switchProfile(id); $('#pName').select(); };
+$('#pDel').onclick = () => {
+  const b = $('#pDel');
+  if (b.textContent !== '정말 삭제?') { b.textContent = '정말 삭제?'; return; }
+  delete store.profiles[store.cur]; switchProfile(Object.keys(store.profiles)[0]);
+};
+
+/* ---------- 버튼 ---------- */
+document.addEventListener('pointerdown', unlockAudio, {once: true});
+$('#srcCam').onclick = () => { camOff = false; startCam(); };
+$('#srcDemo').onclick = () => { stopStream(); msg(''); camOff = false; setSrc('demo'); };
+$('#fileCap').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
+$('#fileOpen').onchange = e => { openFile(e.target.files[0]); e.target.value = ''; };
+for (const b of document.querySelectorAll('[data-d]')) b.onclick = () => { const k = b.dataset.d; demoState[k] = !demoState[k]; b.setAttribute('aria-pressed', demoState[k]); };
+$('#bRef').onclick = saveRef;
+$('#bAuto').onclick = autoDetect;
+$('#bDraw').onclick = () => { const b = $('#bDraw'), on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); cv.classList.toggle('draw', on); hint(on ? 'LED 위치를 드래그해서 박스를 그리세요' : ''); };
+$('#bMon').onclick = toggleMon;
+$('#bUndo').onclick = () => { if (!undoZones) return; P().zones = undoZones; undoZones = null; rt = {}; save(); renderZones(); };
+const fmtS = x => { x = Math.max(0, Math.floor(x || 0)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
+$('#vPlay').onclick = () => { if (vid.paused) vid.play().catch(() => {}); else vid.pause(); };
+vid.addEventListener('play', () => { $('#vPlay').textContent = '일시정지'; });
+vid.addEventListener('pause', () => { $('#vPlay').textContent = '재생'; });
+vid.addEventListener('timeupdate', () => { if (src !== 'video' || !isFinite(vid.duration)) return; $('#vSeek').value = Math.round(vid.currentTime / vid.duration * 1000); $('#vTime').textContent = fmtS(vid.currentTime) + ' / ' + fmtS(vid.duration); });
+$('#vSeek').oninput = () => { if (isFinite(vid.duration)) vid.currentTime = $('#vSeek').value / 1000 * vid.duration; };
+$('#mute').onclick = () => { muted = true; updateAlarm(); };
+
+load(); bindSettings(); renderZones(); refInfo(); loadRefImage(); trigInfo(); drawIdle();
+requestAnimationFrame(tick);
+window.__led = {store, rt: () => rt, off: () => off, P, st: () => ({camOff, monitoring, src, gain: frameGain, hasRef: !!refData})};
+}
+</script>
+</body></html>
