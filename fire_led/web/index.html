@@ -26,7 +26,7 @@ body{background:var(--bg);color:var(--ink);font:15px/1.5 "Noto Sans KR",system-u
 .stage{position:relative;background:#000;border:1px solid var(--line);border-radius:10px;overflow:hidden;align-self:start}
 #cv{display:block;width:100%;height:auto;aspect-ratio:auto;touch-action:manipulation}
 #cv.draw{touch-action:none;cursor:crosshair}
-.hint{position:absolute;left:10px;bottom:10px;right:10px;background:rgba(0,0,0,.65);padding:6px 10px;border-radius:6px;font-size:13px;color:#dfe8ea}
+.hint{pointer-events:none;position:absolute;left:10px;bottom:10px;right:10px;background:rgba(0,0,0,.65);padding:6px 10px;border-radius:6px;font-size:13px;color:#dfe8ea}
 #alarm{position:absolute;inset:0;background:rgba(229,50,45,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:16px}
 #alarm b{font-size:clamp(26px,6vw,46px);line-height:1.1}
 #alarm .zs{font-size:clamp(18px,3.6vw,26px);font-weight:600}
@@ -77,6 +77,17 @@ button[aria-pressed=true] .lamp{background:#ffd23a;border-color:#fff3b0;box-shad
 #trigInfo.on{color:#ff8f8b}
 #refThumb{display:block;width:100%;max-width:220px;border-radius:6px;border:1px solid var(--line);margin-top:8px}
 #log .sys{color:#9fd3f5}
+#log .eq{color:#f2c46b}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.seg button{min-height:40px;padding:6px 4px}
+#bMon{grid-column:1/-1}
+.troi{display:grid;grid-template-columns:14px minmax(0,1fr) 44px;gap:6px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.troi:first-child{border-top:0}
+.troi pre{grid-column:2/4;margin:0;font:13px/1.4 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere;background:#0b1012;border-radius:6px;padding:6px 8px;color:#cfe0e4;min-height:2.2em}
+.troi .hitline{color:#ff8f8b}
+.troi button{min-height:36px;padding:4px;background:transparent;border-color:transparent;color:var(--mute)}
+#ocrState{font-weight:400;font-size:13px;color:var(--mute)}
+textarea{font:inherit;font-size:14px;color:var(--ink);background:#0f1618;border:1px solid #34454b;border-radius:6px;padding:6px 8px;width:100%;min-height:52px;grid-column:1/3}
 </style>
 
 <header class="bar">
@@ -114,6 +125,8 @@ button[aria-pressed=true] .lamp{background:#ffd23a;border-color:#fff3b0;box-shad
         <button data-d="z11" aria-pressed="false">11구역 점멸</button>
         <button data-d="glare" aria-pressed="false">반사광</button>
         <button data-d="shake" aria-pressed="false">위치 틀어짐</button>
+        <button data-d="txtFire" aria-pressed="false">문자: 화재</button>
+        <button data-d="txtEquip" aria-pressed="false">문자: 설비동작</button>
       </div>
     </div>
 
@@ -132,18 +145,46 @@ button[aria-pressed=true] .lamp{background:#ffd23a;border-color:#fff3b0;box-shad
     </div>
 
     <div class="card">
+      <h2>수신기 표시 방식</h2>
+      <div class="seg" role="group" aria-label="수신기 표시 방식">
+        <button data-type="led" aria-pressed="false">LED 점등</button>
+        <button data-type="text" aria-pressed="false">문자 모니터</button>
+        <button data-type="mixed" aria-pressed="false">혼용</button>
+      </div>
       <h2>설정 순서</h2>
       <div class="steps">
         <button id="bRef">① 기준 사진 촬영<small>화재 표시 없는 평상시</small></button>
         <button id="bAuto">② 램프시험 자동검출<small>램프시험 누른 상태에서</small></button>
         <button id="bDraw" aria-pressed="false">구역 직접 그리기<small>영상 위를 드래그</small></button>
+        <button id="bDrawText" aria-pressed="false">② 문자 영역 지정<small>모니터 화면을 드래그</small></button>
         <button id="bMon" class="go">③ 감시 시작<small>점등 시 알림</small></button>
       </div>
       <p class="note" id="refInfo"></p>
       <img id="refThumb" alt="기준 사진" hidden>
     </div>
 
-    <div class="card">
+    <div class="card" id="textCard">
+      <h2>문자 인식 <span id="ocrState"></span></h2>
+      <div id="trois"></div>
+      <details style="margin-top:10px">
+        <summary>인식 키워드</summary>
+        <div class="set" style="margin-top:10px">
+          <label for="kwFire">화재 (경보)</label><span></span>
+          <textarea id="kwFire"></textarea>
+          <label for="kwEquip">설비동작 (경보)</label><span></span>
+          <textarea id="kwEquip"></textarea>
+          <label for="kwTrouble">고장 (기록만)</label><span></span>
+          <textarea id="kwTrouble"></textarea>
+          <label for="tOcr">인식 주기</label><output id="oOcr"></output>
+          <input type="range" id="tOcr" min="0.5" max="5" step="0.5" style="grid-column:1/3">
+          <label for="tTxtOn">연속 인식 횟수 (확정)</label><output id="oTxtOn"></output>
+          <input type="range" id="tTxtOn" min="1" max="5" step="1" style="grid-column:1/3">
+        </div>
+        <p class="note">쉼표로 구분해요. 기준 사진 촬영 때 모니터에 이미 떠 있던 문장은 무시해요.</p>
+      </details>
+    </div>
+
+    <div class="card" id="zoneCard">
       <h2>구역 <span id="zcount" class="empty"></span> <button id="bUndo" hidden style="float:right;min-height:32px;padding:2px 10px">되돌리기</button></h2>
       <div id="zones"></div>
     </div>
@@ -182,6 +223,7 @@ button[aria-pressed=true] .lamp{background:#ffd23a;border-color:#fff3b0;box-shad
   </aside>
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 <script>
 {
 const $ = s => document.querySelector(s);
@@ -190,9 +232,12 @@ const cv = $('#cv'), ctx = cv.getContext('2d', {willReadFrequently: true});
 const vid = $('#vid');
 const img = new Image();
 const sm = document.createElement('canvas'), smx = sm.getContext('2d', {willReadFrequently: true});
-const demo = document.createElement('canvas'); demo.width = 640; demo.height = 420;
+const demo = document.createElement('canvas'); demo.width = 640; demo.height = 500;
 const dctx = demo.getContext('2d');
-const DEF = {color: 'red', minRatio: 0.08, minDelta: 0.06, vMin: 150, sMin: 0.35, dV: 40, win: 15, onCount: 4, offSec: 4, align: true, auto: true, holdSec: 10};
+const DEF = {color: 'red', minRatio: 0.08, minDelta: 0.06, vMin: 150, sMin: 0.35, dV: 40, win: 15, onCount: 4, offSec: 4, align: true, auto: true, holdSec: 10, ocrSec: 1.5, txtOn: 2,
+  kwFire: '화재, 화 재, FIRE, 발화, 화재발생, 화재경보',
+  kwEquip: '설비동작, 동작, 작동, 밸브, 펌프, 스프링클러, 프리액션, 준비작동, 가스방출, 방출, 배연, 제연, 방화셔터, 셔터',
+  kwTrouble: '고장, 단선, 이상, 전원, TROUBLE, FAULT'};
 const demoState = {lamp: false, z3: false, z11: false, glare: false, shake: false};
 
 let store = {cur: 'p1', profiles: {}};
@@ -201,12 +246,15 @@ let off = {x: 0, y: 0}, refData = null, refGray = null, curData = null;
 let rt = {}, drawing = null, undoZones = null, audio = null, muted = false, wakeLock = null;
 let camOff = false, frameGain = 1, refMean = 0;
 const trig = {lux: false, cur: false, wasBoth: false, timer: null, offAt: 0};
+let trt = {}, ocr = {worker: null, state: 'idle', busy: false, last: 0, err: ''};
+const T = id => trt[id] || (trt[id] = {hits: 0, miss: 0, active: false, cat: '', line: '', text: '', lines: []});
+const useLed = () => P().type !== 'text', useText = () => P().type !== 'led';
 
-function newProfile(name) { return {name, zones: [], th: {...DEF}, ref: null}; }
+function newProfile(name) { return {name, type: 'led', zones: [], texts: [], textBase: {}, th: {...DEF}, ref: null}; }
 function load() {
   try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && s.profiles) store = s; } catch (e) {}
   if (!store.profiles[store.cur]) { store.profiles = {p1: newProfile('기본 수신기')}; store.cur = 'p1'; }
-  for (const p of Object.values(store.profiles)) p.th = {...DEF, ...p.th};
+  for (const p of Object.values(store.profiles)) { p.th = {...DEF, ...p.th}; p.type = p.type || 'led'; p.texts = p.texts || []; p.textBase = p.textBase || {}; }
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) {} }
 const P = () => store.profiles[store.cur];
@@ -267,10 +315,10 @@ function srcSize(s) { return s === vid ? [vid.videoWidth, vid.videoHeight] : s =
 /* ---------- 데모 패널 ---------- */
 function drawDemo(t) {
   const c = dctx, d = demoState;
-  c.fillStyle = '#5b6266'; c.fillRect(0, 0, 640, 420);
+  c.fillStyle = '#5b6266'; c.fillRect(0, 0, 640, 500);
   const ox = d.shake ? 26 + 3 * Math.sin(t / 300) : 0, oy = d.shake ? -14 + 3 * Math.cos(t / 370) : 0;
   c.save(); c.translate(ox, oy);
-  c.fillStyle = '#c8ccce'; c.fillRect(40, 30, 560, 360);
+  c.fillStyle = '#c8ccce'; c.fillRect(40, 30, 560, 450);
   c.fillStyle = '#1f3d6e'; c.fillRect(40, 30, 560, 44);
   c.fillStyle = '#fff'; c.font = 'bold 20px sans-serif'; c.fillText('FIRE ALARM CONTROL PANEL', 58, 60);
   c.font = '13px sans-serif'; c.fillText('P-TYPE  SIM-16', 480, 58);
@@ -289,6 +337,12 @@ function drawDemo(t) {
   ['RESET', 'LAMP TEST', 'BELL STOP', 'SWITCH'].forEach((n, j) => { c.fillStyle = '#4b5052'; c.fillRect(70 + j * 110, 335, 90, 34); c.fillStyle = '#eee'; c.font = '11px sans-serif'; c.fillText(n, 78 + j * 110, 357); });
   c.fillStyle = '#3ce35a'; c.beginPath(); c.arc(560, 352, 7, 0, 7); c.fill();
   if (d.glare) { const g = c.createRadialGradient(353, 130, 4, 353, 130, 40); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(300, 80, 110, 100); }
+  c.fillStyle = '#2b2f31'; c.fillRect(66, 388, 508, 84);
+  c.fillStyle = '#0a2a66'; c.fillRect(72, 394, 496, 72);
+  c.font = 'bold 22px "Noto Sans KR","WenQuanYi Zen Hei",sans-serif';
+  c.fillStyle = '#ffffff'; c.fillText('P형 화재수신기  정상 감시중', 86, 424);
+  const l2 = d.txtFire ? '화재 발생  2층 복도 감지기' : d.txtEquip ? '설비 동작  B1 스프링클러 밸브' : '시스템 정상  이상 없음';
+  c.fillStyle = d.txtFire || d.txtEquip ? '#ffe14d' : '#ffffff'; c.fillText(l2, 86, 454);
   c.restore();
 }
 
@@ -363,7 +417,7 @@ function align() {
 }
 function analyze(t) {
   const p = P(), th = p.th;
-  for (const z of p.zones) {
+  for (const z of (useLed() ? p.zones : [])) {
     const s = R(z.id);
     s.ratio = measure(curData, z, th, off, true);
     s.lit = s.ratio >= th.minRatio && s.ratio - (refData ? 0 : (z.base || 0)) >= th.minDelta;
@@ -390,6 +444,13 @@ function drawOverlay() {
     ctx.strokeStyle = col; ctx.lineWidth = s.active ? 4 : 2; ctx.strokeRect(x, y, w, h);
     ctx.fillStyle = 'rgba(0,0,0,.6)'; const lbl = z.name; const tw = ctx.measureText(lbl).width + 6;
     ctx.fillRect(x, y - 16, tw, 15); ctx.fillStyle = col; ctx.fillText(lbl, x + 3, y - 4);
+  }
+  if (useText()) for (const z of p.texts) {
+    const s = T(z.id), [x, y, w, h] = roiPx(z);
+    const col = s.active ? '#ff3b30' : '#4aa3df';
+    ctx.setLineDash(s.active ? [] : [8, 4]); ctx.strokeStyle = col; ctx.lineWidth = s.active ? 4 : 2; ctx.strokeRect(x, y, w, h); ctx.setLineDash([]);
+    const lbl = '문자 ' + z.name; const tw = ctx.measureText(lbl).width + 6;
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(x, y - 16, tw, 15); ctx.fillStyle = col; ctx.fillText(lbl, x + 3, y - 4);
   }
   if (drawing) { ctx.setLineDash([6, 4]); ctx.strokeStyle = '#4aa3df'; ctx.lineWidth = 2; ctx.strokeRect(drawing.x0, drawing.y0, drawing.x1 - drawing.x0, drawing.y1 - drawing.y0); ctx.setLineDash([]); }
   if (p.th.align && p.ref && (off.x || off.y)) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(cv.width - 150, 6, 144, 20); ctx.fillStyle = '#9fd3f5'; ctx.fillText(`보정 ${Math.round(off.x)}, ${Math.round(off.y)}px`, cv.width - 144, 20); }
@@ -435,7 +496,8 @@ function saveRef() {
   P().ref.img = cv.toDataURL('image/jpeg', 0.92);
   off = {x: 0, y: 0};
   for (const z of P().zones) z.base = measure(refData, z, P().th, off);
-  rt = {}; save(); refInfo(); msg('기준 사진을 저장했어요. 이제 이 사진보다 밝아진 LED만 점등으로 판정해요.');
+  rt = {}; trt = {}; save(); refInfo(); msg('기준 사진을 저장했어요. 이 사진보다 밝아진 LED, 새로 나타난 문자만 판정해요.');
+  if (useText()) { ensureOcr(); P().texts.forEach(ocrBaseline); }
 }
 function autoDetect() {
   if (!curData) { msg('먼저 영상 소스를 켜세요'); return; }
@@ -539,14 +601,20 @@ function logEv(type, z, s) {
   ul.prepend(li);
   if (type === 'on') { try { navigator.vibrate && navigator.vibrate([400, 200, 400]); } catch (e) {} }
 }
-function activeZones() { return P().zones.filter(z => R(z.id).active); }
+function activeZones() {
+  const p = P(), out = [];
+  if (useLed()) for (const z of p.zones) { const s = R(z.id); if (s.active) out.push({short: z.name, full: `${z.name}${z.loc ? ' · ' + z.loc : ''}${s.blink ? ' (점멸)' : ''}`, cat: 'fire'}); }
+  if (useText()) for (const z of p.texts) { const s = T(z.id); if (s.active) out.push({short: z.name, full: `${s.cat === 'fire' ? '[화재]' : '[설비동작]'} ${s.line}`, cat: s.cat}); }
+  return out;
+}
 function updateAlarm() {
-  const act = activeZones(), pill = $('#pill');
+  const act = activeZones(), pill = $('#pill'), fire = act.some(a => a.cat === 'fire');
   $('#alarm').hidden = !act.length || muted;
-  $('#alarmZones').textContent = act.map(z => `${z.name}${z.loc ? ' · ' + z.loc : ''}${R(z.id).blink ? ' (점멸)' : ''}`).join('\n');
+  $('#alarm b').textContent = fire ? '화재 발생' : '설비 동작';
+  $('#alarmZones').textContent = act.map(a => a.full).join('\n');
   $('#alarmZones').style.whiteSpace = 'pre-line';
   pill.className = 'pill' + (act.length ? ' fire' : monitoring ? ' mon' : '');
-  pill.textContent = act.length ? `화재 ${act.map(z => z.name).join(', ')}` : monitoring ? '감시 중' : '대기';
+  pill.textContent = act.length ? `${fire ? '화재' : '설비동작'} ${act.map(a => a.short).join(', ')}` : monitoring ? '감시 중' : '대기';
 }
 function beep() {
   if (!audio || muted || !activeZones().length) return;
@@ -563,15 +631,154 @@ function toggleMon() { unlockAudio(); return setMon(!monitoring); }
 async function setMon(on) {
   if (on === monitoring) return;
   monitoring = on;
-  rt = {};
+  rt = {}; trt = {};
   const b = $('#bMon');
   b.className = monitoring ? 'stop' : 'go';
-  b.innerHTML = monitoring ? '감시 정지<small>알림 중지</small>' : '③ 감시 시작<small>점등 시 알림</small>';
+  if (monitoring) b.innerHTML = '감시 정지<small>알림 중지</small>'; else applyType();
   if (monitoring) {
-    if (!P().zones.length) msg('구역이 없어요. ②자동검출이나 직접 그리기로 먼저 추가하세요.');
+    if ((useLed() ? P().zones.length : 0) + (useText() ? P().texts.length : 0) === 0) msg('감시할 구역이 없어요. LED 구역이나 문자 영역을 먼저 지정하세요.');
+    if (useText()) ensureOcr();
     try { wakeLock = navigator.wakeLock ? await navigator.wakeLock.request('screen') : null; } catch (e) { wakeLock = null; }
   } else if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
   updateAlarm(); updateBars();
+}
+
+/* ---------- 문자 인식 (OCR) ---------- */
+const norm = t => (t || '').toUpperCase().replace(/[\s|_~`'".,:;·\-]+/g, '');
+const kwList = s => (s || '').split(/[,\n]/).map(norm).filter(Boolean);
+function lev(a, b) {
+  if (a === b) return 0; if (!a.length) return b.length; if (!b.length) return a.length;
+  let prev = Array.from({length: b.length + 1}, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+const similar = (a, b) => 1 - lev(a, b) / Math.max(a.length, b.length, 1);
+function classify(text, base, th) {
+  const lines = (text || '').split(/\n+/).map(l => l.trim()).filter(l => norm(l).length >= 2);
+  const kws = {fire: kwList(th.kwFire), equip: kwList(th.kwEquip), trouble: kwList(th.kwTrouble)};
+  const hits = [];
+  for (const l of lines) {
+    const n = norm(l);
+    if ((base || []).some(b => similar(n, b) >= 0.8)) continue;  /* 기준 사진에 있던 문장 무시 */
+    for (const cat of ['fire', 'equip', 'trouble']) if (kws[cat].some(k => n.includes(k))) { hits.push({cat, line: l}); break; }
+  }
+  return {lines, hits};
+}
+function setOcrState(t) { $('#ocrState').textContent = t; }
+async function ensureOcr() {
+  if (ocr.worker || ocr.state === 'loading') return;
+  if (!window.Tesseract) { ocr.state = 'error'; setOcrState('· 문자 인식 엔진을 불러오지 못했어요 (인터넷 연결 확인)'); return; }
+  ocr.state = 'loading'; setOcrState('· 엔진 준비 중 (처음 1회 약 5MB)');
+  try {
+    ocr.worker = await Tesseract.createWorker('kor', 1, {
+      workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+      corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+      langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/kor@1.0.0/4.0.0_best_int',
+      logger: m => { if (m.status && m.progress != null && ocr.state === 'loading') setOcrState(`· 엔진 준비 중 ${Math.round(m.progress * 100)}%`); }
+    });
+    await ocr.worker.setParameters({tessedit_pageseg_mode: '6', preserve_interword_spaces: '1'});
+    ocr.state = 'ready'; setOcrState('· 준비됨');
+  } catch (e) { ocr.worker = null; ocr.state = 'error'; ocr.err = String(e && e.message || e); setOcrState('· 엔진 오류: ' + ocr.err.slice(0, 60)); }
+}
+function cropText(z, data, o) {
+  const W = data.width, H = data.height;
+  const x0 = Math.max(0, Math.round(z.r[0] * W + o.x)), y0 = Math.max(0, Math.round(z.r[1] * H + o.y));
+  const w = Math.min(W - x0, Math.round(z.r[2] * W)), h = Math.min(H - y0, Math.round(z.r[3] * H));
+  if (w < 4 || h < 4) return null;
+  const src = document.createElement('canvas'); src.width = W; src.height = H; src.getContext('2d').putImageData(data, 0, 0);
+  const k = Math.max(1, Math.min(4, 96 / Math.max(1, h / 2)));
+  const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+  const x = c.getContext('2d', {willReadFrequently: true}); x.imageSmoothingQuality = 'high'; x.drawImage(src, x0, y0, w, h, 0, 0, c.width, c.height);
+  const id = x.getImageData(0, 0, c.width, c.height), d = id.data;
+  let sum = 0; for (let i = 0; i < d.length; i += 4) { const g = Math.max(d[i], d[i + 1], d[i + 2]); d[i] = g; sum += g; }
+  const inv = sum / (d.length / 4) < 128;  /* 어두운 배경 + 밝은 글자 → 반전 */
+  for (let i = 0; i < d.length; i += 4) { const g = inv ? 255 - d[i] : d[i]; d[i] = d[i + 1] = d[i + 2] = g; }
+  x.putImageData(id, 0, 0);
+  return c;
+}
+async function ocrRead(z, data, o) {
+  const c = cropText(z, data, o); if (!c || !ocr.worker) return '';
+  const r = await ocr.worker.recognize(c);
+  return (r && r.data && r.data.text || '').trim();
+}
+async function ocrBaseline(z) {
+  const base = refData && refData.width === cv.width ? refData : curData;
+  if (!base) return;
+  await ensureOcr(); if (!ocr.worker) return;
+  while (ocr.busy) await new Promise(r => setTimeout(r, 100));
+  ocr.busy = true;
+  try { const t = await ocrRead(z, base, base === refData ? {x: 0, y: 0} : off); P().textBase[z.id] = t.split(/\n+/).map(norm).filter(n => n.length >= 2); save(); T(z.id).text = t; renderTexts(); }
+  catch (e) {} finally { ocr.busy = false; }
+}
+async function ocrTick() {
+  const p = P(), th = p.th;
+  if (!useText() || !p.texts.length || !curData || camOff || ocr.busy || !ocr.worker) return;
+  const now = performance.now(); if (now - ocr.last < th.ocrSec * 1000) return;
+  ocr.last = now; ocr.busy = true;
+  const data = curData, o = {...off};
+  try {
+    for (const z of p.texts) {
+      const t = await ocrRead(z, data, o), s = T(z.id), res = classify(t, p.textBase[z.id], th);
+      s.text = t; s.lines = res.hits.map(h => h.line);
+      const alarm = res.hits.find(h => h.cat === 'fire') || res.hits.find(h => h.cat === 'equip');
+      const trouble = res.hits.find(h => h.cat === 'trouble');
+      if (!monitoring) continue;
+      if (alarm) { s.hits++; s.miss = 0; } else { s.miss++; s.hits = 0; }
+      if (alarm && !s.active && s.hits >= th.txtOn) {
+        s.active = true; s.cat = alarm.cat; s.line = alarm.line; muted = false;
+        logTxt(alarm.cat === 'fire' ? 'on' : 'eq', `${alarm.cat === 'fire' ? '화재 발생(문자)' : '설비 동작(문자)'}: ${alarm.line}`);
+      } else if (alarm && s.active && (alarm.line !== s.line || alarm.cat !== s.cat) && s.hits >= th.txtOn) {
+        if (alarm.cat === 'fire' && s.cat !== 'fire') s.cat = 'fire';
+        s.line = alarm.line; logTxt(alarm.cat === 'fire' ? 'on' : 'eq', `표시 변경(문자): ${alarm.line}`);
+      } else if (!alarm && s.active && s.miss >= Math.max(2, th.txtOn + 1)) {
+        s.active = false; logTxt('off', `복구(문자): ${z.name} 경보 문구 사라짐`);
+      }
+      if (trouble && s.lastTrouble !== trouble.line) { s.lastTrouble = trouble.line; logTxt('sys', `고장 표시(문자): ${trouble.line}`); }
+    }
+  } catch (e) { setOcrState('· 인식 오류: ' + String(e && e.message || e).slice(0, 60)); }
+  finally { ocr.busy = false; renderTextOut(); updateAlarm(); }
+}
+setInterval(ocrTick, 250);
+function logTxt(cls, txt) {
+  const ul = $('#log'); if (ul.querySelector('.empty')) ul.textContent = '';
+  const li = document.createElement('li'); li.className = cls; li.textContent = `${fmtTime()}  ${txt}`; ul.prepend(li);
+  if (cls === 'on' || cls === 'eq') { try { navigator.vibrate && navigator.vibrate([400, 200, 400]); } catch (e) {} }
+}
+function renderTexts() {
+  const box = $('#trois'), ts = P().texts; box.textContent = '';
+  if (!ts.length) { const q = document.createElement('p'); q.className = 'empty'; q.textContent = '② 문자 영역 지정으로 수신기 모니터 부분을 드래그하세요'; box.append(q); return; }
+  for (const z of ts) {
+    const row = document.createElement('div'); row.className = 'troi'; row.dataset.id = z.id;
+    row.innerHTML = '<span class="dot"></span><input class="tn" aria-label="영역 이름"><button title="삭제" aria-label="삭제">✕</button><pre></pre>';
+    const tn = row.querySelector('.tn'); tn.value = z.name;
+    tn.onchange = () => { z.name = tn.value.trim() || z.name; save(); };
+    row.querySelector('button').onclick = () => { P().texts = P().texts.filter(q => q !== z); delete P().textBase[z.id]; delete trt[z.id]; save(); renderTexts(); };
+    box.append(row);
+  }
+  renderTextOut();
+}
+function renderTextOut() {
+  for (const row of document.querySelectorAll('.troi')) {
+    const s = T(row.dataset.id), pre = row.querySelector('pre');
+    row.querySelector('.dot').className = 'dot' + (s.active ? ' on' : s.lines.length ? ' lit' : '');
+    pre.textContent = '';
+    const lines = (s.text || '(아직 인식 전)').split(/\n+/);
+    lines.forEach((l, i) => { const sp = document.createElement('span'); if (s.lines.includes(l.trim())) sp.className = 'hitline'; sp.textContent = l + (i < lines.length - 1 ? '\n' : ''); pre.append(sp); });
+  }
+}
+function applyType() {
+  const t = P().type;
+  for (const b of document.querySelectorAll('[data-type]')) b.setAttribute('aria-pressed', b.dataset.type === t);
+  $('#bAuto').hidden = $('#bDraw').hidden = $('#zoneCard').hidden = t === 'text';
+  $('#bDrawText').hidden = $('#textCard').hidden = t === 'led';
+  $('#bAuto').firstChild.textContent = t === 'mixed' ? '③ 램프시험 자동검출' : '② 램프시험 자동검출';
+  $('#bDrawText').firstChild.textContent = t === 'mixed' ? '② 문자 영역 지정' : '② 문자 영역 지정';
+  if (!monitoring) $('#bMon').innerHTML = `${t === 'mixed' ? '④' : '③'} 감시 시작<small>${t === 'text' ? '화재 문자 표시 시 알림' : t === 'mixed' ? 'LED 점등 또는 화재 문자 시 알림' : '점등 시 알림'}</small>`;
+  renderTexts();
 }
 
 /* ---------- 센서 트리거 (조도 AND 전류) ---------- */
@@ -624,8 +831,9 @@ $('#sCur').onclick = () => { trig.cur = !trig.cur; logSys(`전류센서(주경�
 /* ---------- 직접 그리기 ---------- */
 function cvPt(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; }
 cv.addEventListener('pointerdown', e => {
-  if ($('#bDraw').getAttribute('aria-pressed') !== 'true' || !src) return;
-  const [x, y] = cvPt(e); drawing = {x0: x, y0: y, x1: x, y1: y}; cv.setPointerCapture(e.pointerId); e.preventDefault();
+  const kind = $('#bDraw').getAttribute('aria-pressed') === 'true' ? 'led' : $('#bDrawText').getAttribute('aria-pressed') === 'true' ? 'text' : '';
+  if (!kind || !src) return;
+  const [x, y] = cvPt(e); drawing = {x0: x, y0: y, x1: x, y1: y, kind}; cv.setPointerCapture(e.pointerId); e.preventDefault();
 });
 cv.addEventListener('pointermove', e => { if (!drawing) return; const [x, y] = cvPt(e); drawing.x1 = x; drawing.y1 = y; });
 cv.addEventListener('pointerup', () => {
@@ -633,6 +841,13 @@ cv.addEventListener('pointerup', () => {
   const d = drawing; drawing = null;
   const x = Math.min(d.x0, d.x1), y = Math.min(d.y0, d.y1), w = Math.abs(d.x1 - d.x0), h = Math.abs(d.y1 - d.y0);
   if (w < 6 || h < 6) return;
+  if (d.kind === 'text') {
+    const W0 = cv.width, H0 = cv.height, tz = {id: 't' + Date.now().toString(36), name: '모니터' + (P().texts.length + 1), r: [(x - off.x) / W0, (y - off.y) / H0, w / W0, h / H0]};
+    P().texts.push(tz); save(); renderTexts(); hint('');
+    $('#bDrawText').setAttribute('aria-pressed', 'false'); cv.classList.remove('draw');
+    ensureOcr(); ocrBaseline(tz);
+    return;
+  }
   const W = cv.width, H = cv.height, n = P().zones.length + 1;
   const z = {id: 'z' + Date.now().toString(36), name: n + '구역', loc: '', r: [(x - off.x) / W, (y - off.y) / H, w / W, h / H]};
   const base = refData && refData.width === W ? refData : curData;
@@ -645,12 +860,13 @@ cv.addEventListener('pointerup', () => {
 /* ---------- 설정 / 프로필 ---------- */
 function bindSettings() {
   const th = P().th;
-  const map = [['tRatio', 'minRatio', 'oRatio', v => Math.round(v * 100) + '%'], ['tV', 'vMin', 'oV', v => v], ['tOn', 'onCount', 'oOn', v => v + '회'], ['tOff', 'offSec', 'oOff', v => v + '초'], ['tDV', 'dV', 'oDV', v => '+' + v], ['tHold', 'holdSec', 'oHold', v => v + '초']];
+  const map = [['tRatio', 'minRatio', 'oRatio', v => Math.round(v * 100) + '%'], ['tV', 'vMin', 'oV', v => v], ['tOn', 'onCount', 'oOn', v => v + '회'], ['tOff', 'offSec', 'oOff', v => v + '초'], ['tDV', 'dV', 'oDV', v => '+' + v], ['tHold', 'holdSec', 'oHold', v => v + '초'], ['tOcr', 'ocrSec', 'oOcr', v => v + '초'], ['tTxtOn', 'txtOn', 'oTxtOn', v => v + '회']];
   for (const [id, key, out, f] of map) {
     const el = $('#' + id); el.value = th[key]; $('#' + out).textContent = f(th[key]);
     el.oninput = () => { th[key] = parseFloat(el.value); $('#' + out).textContent = f(th[key]); save(); };
   }
   $('#tColor').value = th.color; $('#tColor').onchange = () => { th.color = $('#tColor').value; save(); };
+  for (const k of ['kwFire', 'kwEquip', 'kwTrouble']) { const el = $('#' + k); el.value = th[k]; el.onchange = () => { th[k] = el.value; save(); }; }
   $('#tAuto').checked = th.auto; $('#tAuto').onchange = () => { th.auto = $('#tAuto').checked; save(); trigInfo(); };
   $('#tAlign').checked = th.align; $('#tAlign').onchange = () => { th.align = $('#tAlign').checked; save(); };
   const sel = $('#pSel'); sel.textContent = '';
@@ -658,7 +874,7 @@ function bindSettings() {
   sel.value = store.cur; $('#pName').value = P().name;
   $('#pDel').disabled = Object.keys(store.profiles).length < 2; $('#pDel').textContent = '삭제';
 }
-function switchProfile(id) { store.cur = id; rt = {}; refData = null; refGray = null; off = {x: 0, y: 0}; undoZones = null; save(); bindSettings(); renderZones(); refInfo(); loadRefImage(); trigInfo(); }
+function switchProfile(id) { store.cur = id; rt = {}; refData = null; refGray = null; off = {x: 0, y: 0}; undoZones = null; save(); trt = {}; bindSettings(); renderZones(); applyType(); refInfo(); loadRefImage(); trigInfo(); }
 $('#pSel').onchange = () => switchProfile($('#pSel').value);
 $('#pName').onchange = () => { P().name = $('#pName').value.trim() || '이름 없음'; save(); bindSettings(); };
 $('#pNew').onclick = () => { const id = 'p' + Date.now().toString(36); store.profiles[id] = newProfile('새 수신기 ' + Object.keys(store.profiles).length); switchProfile(id); $('#pName').select(); };
@@ -677,7 +893,9 @@ $('#fileOpen').onchange = e => { openFile(e.target.files[0]); e.target.value = '
 for (const b of document.querySelectorAll('[data-d]')) b.onclick = () => { const k = b.dataset.d; demoState[k] = !demoState[k]; b.setAttribute('aria-pressed', demoState[k]); };
 $('#bRef').onclick = saveRef;
 $('#bAuto').onclick = autoDetect;
-$('#bDraw').onclick = () => { const b = $('#bDraw'), on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); cv.classList.toggle('draw', on); hint(on ? 'LED 위치를 드래그해서 박스를 그리세요' : ''); };
+$('#bDraw').onclick = () => { const b = $('#bDraw'), on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); $('#bDrawText').setAttribute('aria-pressed', 'false'); cv.classList.toggle('draw', on); hint(on ? 'LED 위치를 드래그해서 박스를 그리세요' : ''); if (on) $('.stage').scrollIntoView({block: 'start'}); };
+$('#bDrawText').onclick = () => { const b = $('#bDrawText'), on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); $('#bDraw').setAttribute('aria-pressed', 'false'); cv.classList.toggle('draw', on); hint(on ? '수신기 모니터의 문자 표시 부분을 드래그하세요' : ''); if (on) $('.stage').scrollIntoView({block: 'start'}); };
+for (const b of document.querySelectorAll('[data-type]')) b.onclick = () => { P().type = b.dataset.type; rt = {}; trt = {}; save(); applyType(); if (useText()) ensureOcr(); };
 $('#bMon').onclick = toggleMon;
 $('#bUndo').onclick = () => { if (!undoZones) return; P().zones = undoZones; undoZones = null; rt = {}; save(); renderZones(); };
 const fmtS = x => { x = Math.max(0, Math.floor(x || 0)); return Math.floor(x / 60) + ':' + String(x % 60).padStart(2, '0'); };
@@ -688,9 +906,10 @@ vid.addEventListener('timeupdate', () => { if (src !== 'video' || !isFinite(vid.
 $('#vSeek').oninput = () => { if (isFinite(vid.duration)) vid.currentTime = $('#vSeek').value / 1000 * vid.duration; };
 $('#mute').onclick = () => { muted = true; updateAlarm(); };
 
-load(); bindSettings(); renderZones(); refInfo(); loadRefImage(); trigInfo(); drawIdle();
+load(); bindSettings(); renderZones(); applyType(); refInfo(); loadRefImage(); trigInfo(); drawIdle();
+if (useText()) ensureOcr();
 requestAnimationFrame(tick);
-window.__led = {store, rt: () => rt, off: () => off, P, st: () => ({camOff, monitoring, src, gain: frameGain, hasRef: !!refData})};
+window.__led = {store, rt: () => rt, trt: () => trt, ocr: () => ocr, classify, off: () => off, P, st: () => ({camOff, monitoring, src, gain: frameGain, hasRef: !!refData})};
 }
 </script>
 </body></html>

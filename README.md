@@ -42,6 +42,12 @@ python -m fire_led run --profile profiles/브랜드_모델 --source 0 --display
 - 센서 연동: 대표화재램프 조도센서 AND 주경종 전류센서가 모두 동작하면 카메라 ON + 경계구역 인식 시작, 해제 후 유지시간 지나면 카메라 OFF
 - 웹: [조도센서]/[전류센서] 실험 버튼 / Python: `--trigger sensors:<폴더>` (폴더/lux, 폴더/current 파일로 시뮬레이션), 실제 하드웨어는 `DualSensorTrigger` 의 센서 `read()` 구현
 
+## 수신기 표시 방식 (v0.5): LED 점등 / 문자 모니터 / 혼용
+- 웹 화면 [수신기 표시 방식]에서 프로필별로 선택
+- 문자 모니터: [② 문자 영역 지정]으로 수신기 화면을 드래그 → 문자 인식(OCR, tesseract.js 한국어) → 화재/설비동작 키워드면 경보, 고장 키워드는 기록
+- 기준 사진 촬영 때 모니터에 떠 있던 문장(예: "P형 화재수신기 정상")은 무시, 2회 연속 인식 시 확정
+- 키워드는 [인식 키워드]에서 수정 / Python: `fire_led/text_detector.py` (pytesseract 선택 설치)
+
 ## 오탐 방지 파라미터 (profile.json → thresholds)
 | 항목 | 의미 |
 |---|---|

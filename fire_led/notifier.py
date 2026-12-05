@@ -13,6 +13,9 @@ def format_event(ev: dict) -> str:
     loc = f" ({ev['location']})" if ev.get("location") else ""
     if ev["type"] == "FIRE_ON":
         return f"[화재 발생] {ev['zone_name']}{loc} - LED {ev['mode']} 감지 (t={ev['ts']}s)"
+    if ev.get("mode") == "문자":
+        tag = {"FIRE_ON": "화재 발생(문자)", "EQUIP_ON": "설비 동작(문자)"}.get(ev["type"], "복구(문자)")
+        return f"[{tag}] {ev['zone_name']}: {ev.get('message', '')} (t={ev['ts']}s)"
     if ev["type"] == "FIRE_MODE":
         return f"[표시 변경] {ev['zone_name']}{loc} - LED {ev['mode']} (t={ev['ts']}s)"
     return f"[화재 복구] {ev['zone_name']}{loc} - LED 소등 (t={ev['ts']}s)"

@@ -199,3 +199,25 @@ def test_reference_diff_lighting_change(prof):
         f = cv2.convertScaleAbs(_frame(), alpha=1.25, beta=0)   # 조명 25% 밝아짐
         evs += det.update(f, i)
     assert evs == []
+
+
+def test_text_classify_and_baseline():
+    from fire_led.text_detector import classify, norm
+    base = [norm("P형 화재수신기 정상 감시중")]
+    txt = "8형 화재수신기 정상 감시중\n화재 발생 2층 복도 감지기\n전원 이상"
+    hits = classify(txt, base)
+    assert [h["cat"] for h in hits] == ["fire", "trouble"]
+    assert classify("설비 동작 B1 스프링클러 밸브")[0]["cat"] == "equip"
+
+
+def test_text_detector_debounce():
+    from fire_led.text_detector import TextRoi, TextZoneDetector
+    seq = iter(["P형 화재수신기 정상"] + ["P형 화재수신기 정상\n화재 발생 3층"] * 3 + ["P형 화재수신기 정상"] * 3)
+    det = TextZoneDetector([TextRoi("t1", "모니터", [0, 0, 20, 20])], ocr=lambda img: next(seq))
+    img = np.zeros((40, 40, 3), np.uint8)
+    det.calibrate(img)
+    evs = []
+    for i in range(6):
+        evs += det.update(img, i)
+    assert [e["type"] for e in evs] == ["FIRE_ON", "TEXT_OFF"]
+    assert "3층" in evs[0]["message"]
