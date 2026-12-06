@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" width="1400" height="900" font-family="Malgun Gothic, Noto Sans KR, sans-serif" font-size="14">
+  <defs>
+    <marker id="dot" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6"><circle cx="5" cy="5" r="4" fill="#222"/></marker>
+  </defs>
+  <rect width="1400" height="900" fill="#ffffff"/>
+  <text x="30" y="40" font-size="24" font-weight="bold">P형 수신기 화재구역 자동인식 - 아두이노 센서 트리거 배선도 (v1.0)</text>
+  <text x="30" y="64" fill="#555">대표화재램프 조도(BH1750, 비접촉) + 주경종 전류(INA226, 직렬 션트) → 카메라 전원 릴레이 ON → PC(fire_led)가 영상으로 경계구역 판정</text>
+
+  <!-- ===== P형 수신기 ===== -->
+  <rect x="30" y="100" width="300" height="430" rx="8" fill="#f3f3f3" stroke="#333" stroke-width="2"/>
+  <text x="45" y="125" font-size="17" font-weight="bold">P형 화재수신기 (기존 설비)</text>
+  <rect x="55" y="145" width="250" height="150" fill="#fff" stroke="#999"/>
+  <text x="65" y="165" fill="#555">경계구역 LED 표시창 (촬영 대상)</text>
+  <g fill="#ddd" stroke="#999">
+    <circle cx="80" cy="190" r="7"/><circle cx="110" cy="190" r="7"/><circle cx="140" cy="190" r="7" fill="#e33"/><circle cx="170" cy="190" r="7"/><circle cx="200" cy="190" r="7"/><circle cx="230" cy="190" r="7"/><circle cx="260" cy="190" r="7"/>
+    <circle cx="80" cy="220" r="7"/><circle cx="110" cy="220" r="7"/><circle cx="140" cy="220" r="7"/><circle cx="170" cy="220" r="7"/><circle cx="200" cy="220" r="7"/><circle cx="230" cy="220" r="7"/><circle cx="260" cy="220" r="7"/>
+  </g>
+  <circle cx="90" cy="265" r="12" fill="#e33" stroke="#900" stroke-width="2"/>
+  <text x="65" y="290" font-weight="bold" font-size="13">대표화재램프 (적색)</text>
+
+  <text x="45" y="345" font-weight="bold">주경종 출력 단자 (DC 24V)</text>
+  <rect x="55" y="360" width="120" height="34" fill="#fff" stroke="#333"/><text x="65" y="382">BELL (+)</text>
+  <rect x="55" y="410" width="120" height="34" fill="#fff" stroke="#333"/><text x="65" y="432">BELL COM (−)</text>
+  <circle cx="175" cy="377" r="4" fill="#222"/><circle cx="175" cy="427" r="4" fill="#222"/>
+  
+  
+
+  <!-- 주경종 -->
+  <circle cx="250" cy="600" r="38" fill="#fff6d6" stroke="#333" stroke-width="2"/>
+  <text x="222" y="598" font-weight="bold">주경종</text><text x="225" y="616" font-size="12">DC24V</text>
+  <circle cx="212" cy="600" r="4" fill="#222"/><circle cx="288" cy="600" r="4" fill="#222"/>
+
+  <!-- ===== BH1750 (차광 튜브) ===== -->
+  <rect x="380" y="220" width="170" height="90" rx="6" fill="#e8f1ff" stroke="#2457a6" stroke-width="2"/>
+  <text x="392" y="242" font-weight="bold">BH1750 (GY-302)</text>
+  <text x="392" y="260" font-size="12">I2C 0x23 (ADDR=GND)</text>
+  <text x="392" y="278" font-size="12">VCC GND SCL SDA ADDR</text>
+  <text x="392" y="296" font-size="12" fill="#555">1~65535 lx, 1 lx 분해능</text>
+  <rect x="300" y="245" width="80" height="40" fill="#333" opacity="0.85"/>
+  <text x="304" y="240" font-size="12">차광 튜브(흑색)</text>
+  <line x1="102" y1="265" x2="300" y2="265" stroke="#e33" stroke-width="3" stroke-dasharray="6 5"/>
+  <text x="150" y="257" font-size="12" fill="#c00">빛 (비접촉 5~10mm)</text>
+
+  <!-- ===== INA226 ===== -->
+  <rect x="380" y="380" width="200" height="110" rx="6" fill="#eaf7ea" stroke="#2c7a2c" stroke-width="2"/>
+  <text x="392" y="402" font-weight="bold">INA226 (CJMCU-226)</text>
+  <text x="392" y="420" font-size="12">I2C 0x40 (A0=A1=GND)</text>
+  <text x="392" y="438" font-size="12">션트 R100 = 0.1Ω, 버스 0~36V</text>
+  <text x="392" y="456" font-size="12">IN+ IN− VCC GND SCL SDA</text>
+  <text x="392" y="476" font-size="12" fill="#555">분해능 0.025 mA (2.5µV/0.1Ω)</text>
+  <circle cx="380" cy="420" r="4" fill="#222"/><text x="350" y="415" font-size="12">IN+</text>
+  <circle cx="380" cy="465" r="4" fill="#222"/><text x="350" y="485" font-size="12">IN−</text>
+
+  <!-- 24V 주경종 루프 (주황) -->
+  <polyline points="175,377 340,377 340,420 380,420" fill="none" stroke="#f28c00" stroke-width="3"/>
+  <polyline points="380,465 340,465 340,600 288,600" fill="none" stroke="#f28c00" stroke-width="3"/>
+  <polyline points="212,600 190,600 190,427 175,427" fill="none" stroke="#555" stroke-width="3"/>
+  <text x="195" y="372" font-size="12" fill="#b85f00">24V+ → 션트 → 주경종</text>
+  <text x="120" y="660" font-size="12" fill="#333">주경종 (−) → 수신기 BELL COM</text>
+  <!-- INA226 GND 를 24V COM 과 공통 (측정 기준) -->
+  <polyline points="190,520 360,520 360,500" fill="none" stroke="#555" stroke-width="2" stroke-dasharray="4 3"/>
+  <circle cx="190" cy="520" r="4" fill="#222"/>
+  <text x="200" y="540" font-size="12" fill="#555">24V COM ↔ INA226 GND (공통 기준, 제품화 시 절연 I2C)</text>
+
+  <!-- ===== Arduino UNO ===== -->
+  <rect x="700" y="160" width="260" height="440" rx="10" fill="#0d6f8a" stroke="#064a5c" stroke-width="2"/>
+  <text x="725" y="190" font-size="18" font-weight="bold" fill="#fff">Arduino UNO R3 / R4</text>
+  <text x="725" y="210" font-size="12" fill="#cfeff7">(Nano 동일 핀번호)</text>
+  <g fill="#fff" font-size="13">
+    <text x="712" y="250">5V</text><text x="712" y="290">GND</text>
+    <text x="712" y="330">A4 / SDA</text><text x="712" y="370">A5 / SCL</text>
+    <text x="712" y="410">A0 (LDR 대안)</text>
+    <text x="868" y="250">D2(대안)</text>
+    <text x="905" y="330">D3</text><text x="905" y="370">D7</text><text x="895" y="410">D13</text>
+    <text x="840" y="560">USB</text>
+  </g>
+  <g fill="#ffd400" stroke="#333">
+    <circle cx="700" cy="245" r="5"/><circle cx="700" cy="285" r="5"/><circle cx="700" cy="325" r="5"/><circle cx="700" cy="365" r="5"/><circle cx="700" cy="405" r="5"/>
+    <circle cx="960" cy="245" r="5"/><circle cx="960" cy="325" r="5"/><circle cx="960" cy="365" r="5"/><circle cx="960" cy="405" r="5"/>
+  </g>
+  <rect x="820" y="570" width="60" height="30" fill="#bbb" stroke="#333"/>
+
+  <!-- I2C 버스 + 전원 -->
+  <!-- 5V (red) -->
+  <polyline points="700,245 640,245 640,200 465,200 465,220" fill="none" stroke="#d00" stroke-width="2.5"/>
+  <polyline points="640,245 640,370 600,370 600,385 580,385" fill="none" stroke="#d00" stroke-width="2.5"/>
+  <!-- GND (black) -->
+  <polyline points="700,285 625,285 625,330 550,330 550,310" fill="none" stroke="#111" stroke-width="2.5"/>
+  <polyline points="625,330 625,500 360,500 360,490" fill="none" stroke="#111" stroke-width="2.5"/>
+  <!-- SDA (blue) -->
+  <polyline points="700,325 610,325 610,300 550,300" fill="none" stroke="#1565c0" stroke-width="2.5"/>
+  <polyline points="610,325 610,450 580,450" fill="none" stroke="#1565c0" stroke-width="2.5"/>
+  <!-- SCL (yellow) -->
+  <polyline points="700,365 595,365 595,288 550,288" fill="none" stroke="#e0b000" stroke-width="2.5"/>
+  <polyline points="595,365 595,435 580,435" fill="none" stroke="#e0b000" stroke-width="2.5"/>
+  <circle cx="640" cy="245" r="4" fill="#d00"/><circle cx="625" cy="330" r="4" fill="#111"/>
+  <circle cx="610" cy="325" r="4" fill="#1565c0"/><circle cx="595" cy="365" r="4" fill="#e0b000"/>
+
+  <!-- 시험 버튼 D3 -->
+  <polyline points="960,325 1010,325" stroke="#2e7d32" stroke-width="2.5" fill="none"/>
+  <rect x="1010" y="310" width="90" height="30" rx="4" fill="#fff" stroke="#333"/>
+  <text x="1018" y="330" font-size="12">시험 버튼</text>
+  <polyline points="1100,325 1120,325 1120,640 830,640 830,600" stroke="#111" stroke-width="2" fill="none"/>
+  <text x="1125" y="345" font-size="11">→ GND (내부 풀업)</text>
+
+  <!-- 상태 LED D13 (내장) -->
+  <text x="712" y="450" font-size="11" fill="#cfeff7">D13 내장 LED: 대기=2초 깜빡</text><text x="712" y="466" font-size="11" fill="#cfeff7">트리거=점등, 구역인식=빠른 점멸</text>
+
+  <!-- 릴레이 -->
+  <rect x="1040" y="150" width="225" height="120" rx="6" fill="#e3f2fd" stroke="#1976d2" stroke-width="2"/>
+  <text x="1052" y="172" font-weight="bold">1채널 5V 릴레이 모듈</text>
+  <text x="1052" y="192" font-size="12">VCC GND IN  |  COM  NO  NC</text>
+  <text x="1052" y="212" font-size="12">IN=LOW 동작 (ACTIVE_LOW)</text>
+  <text x="1052" y="232" font-size="12">접점: 카메라 USB 5V(VBUS) 단속</text>
+  <text x="1052" y="252" font-size="12" fill="#555">대안: SSR / MOSFET 하이사이드</text>
+  <polyline points="960,365 1000,365 1000,230 1040,230" stroke="#2e7d32" stroke-width="2.5" fill="none"/>
+  <text x="1003" y="300" font-size="12" fill="#2e7d32">D7→IN</text>
+
+  <!-- USB 카메라 + 절단 케이블 -->
+  <rect x="1060" y="420" width="180" height="90" rx="10" fill="#fafafa" stroke="#333" stroke-width="2"/>
+  <circle cx="1100" cy="465" r="22" fill="#222"/><circle cx="1100" cy="465" r="9" fill="#456"/>
+  <text x="1130" y="455" font-weight="bold">USB 카메라</text>
+  <text x="1130" y="475" font-size="12">1080p UVC</text>
+  <text x="1130" y="493" font-size="12">수신기 정면 고정</text>
+  <polyline points="1240,465 1290,465 1290,290 1250,290 1250,270" stroke="#d00" stroke-width="2.5" fill="none"/>
+  <text x="1298" y="380" font-size="12" fill="#d00">VBUS</text>
+  <text x="1298" y="396" font-size="12" fill="#d00">(적색선만</text>
+  <text x="1298" y="412" font-size="12" fill="#d00">릴레이경유)</text>
+  <polyline points="1160,510 1160,690 1120,690" stroke="#555" stroke-width="4" fill="none"/>
+  <text x="1170" y="600" font-size="12" fill="#333">USB 연장선</text><text x="1170" y="616" font-size="12" fill="#333">(D+/D−/GND 직결)</text>
+
+  <!-- PC -->
+  <rect x="700" y="700" width="420" height="150" rx="8" fill="#fff" stroke="#333" stroke-width="2"/>
+  <text x="715" y="728" font-size="17" font-weight="bold">PC / 미니PC (fire_led)</text>
+  <text x="715" y="752" font-size="13">python -m fire_led run --profile 프로필</text>
+  <text x="715" y="772" font-size="13">   --source 0 --trigger serial:COM3</text>
+  <text x="715" y="796" font-size="12" fill="#555">시리얼 CAM_ON → 카메라 열기 → LED 인식 → 화재구역 표시/알림</text>
+  <text x="715" y="816" font-size="12" fill="#555">인식 결과 ZONE Zxx ON → 아두이노 LED 회신</text>
+  <text x="715" y="836" font-size="12" fill="#555">이벤트 기록: arduino_events.jsonl / events.jsonl</text>
+  <polyline points="850,600 850,700" stroke="#555" stroke-width="4" fill="none"/>
+  <text x="858" y="660" font-size="12">USB (전원 + 시리얼 115200)</text>
+
+  <!-- 범례 -->
+  <g font-size="12">
+    <rect x="30" y="700" width="655" height="165" fill="#fcfcfc" stroke="#ccc"/>
+    <text x="45" y="722" font-weight="bold">범례 / 주의</text>
+    <line x1="45" y1="742" x2="85" y2="742" stroke="#d00" stroke-width="3"/><text x="92" y="746">5V</text>
+    <line x1="140" y1="742" x2="180" y2="742" stroke="#111" stroke-width="3"/><text x="187" y="746">GND</text>
+    <line x1="240" y1="742" x2="280" y2="742" stroke="#1565c0" stroke-width="3"/><text x="287" y="746">SDA</text>
+    <line x1="340" y1="742" x2="380" y2="742" stroke="#e0b000" stroke-width="3"/><text x="387" y="746">SCL</text>
+    <line x1="440" y1="742" x2="480" y2="742" stroke="#f28c00" stroke-width="3"/><text x="487" y="746">24V 주경종</text>
+    <line x1="560" y1="742" x2="600" y2="742" stroke="#2e7d32" stroke-width="3"/><text x="607" y="746">신호</text>
+    <text x="45" y="770">• I2C 모듈은 풀업 내장. 선 길이 1m 이내 (길면 I2C 버퍼 P82B715).</text>
+    <text x="45" y="790">• 대안A: LDR+10kΩ → A0 / 대안B: 주경종 전압 → PC817(4.7kΩ) → D2 (절연)</text>
+    <text x="45" y="810">• 아두이노 전원 = PC USB (수신기 전원 사용 금지: 예비전원·인증 영향)</text>
+    <text x="45" y="850" fill="#a00">• 수신기 내부 개조 금지: 단자대 외부 배선에 직렬 삽입 (자격자 시공·관계자 협의)</text>
+    <text x="45" y="830">• 펌웨어 arduino/fire_cam_trigger/  ·  설정: fire_led arduino --cmd "SET MA_ON 30"</text>
+  </g>
+</svg>

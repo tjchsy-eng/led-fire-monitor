@@ -1,0 +1,28 @@
+name: arduino-firmware
+on:
+  push:
+    paths: ["arduino/**", ".github/workflows/arduino.yml"]
+  pull_request:
+    paths: ["arduino/**", ".github/workflows/arduino.yml"]
+  workflow_dispatch:
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh arduino/test_host/run_tests.sh
+
+  compile:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        fqbn: ["arduino:avr:uno", "arduino:avr:nano", "arduino:renesas_uno:minima"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: arduino/compile-sketches@v1
+        with:
+          fqbn: ${{ matrix.fqbn }}
+          sketch-paths: |
+            - arduino/fire_cam_trigger
+          enable-warnings-report: true

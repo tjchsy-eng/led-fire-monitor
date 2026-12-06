@@ -117,7 +117,7 @@ class CameraController:
     """
     def __init__(self, source: Union[int, str], trigger: TriggerSource,
                  hold_seconds: float = 60.0, width: Optional[int] = None,
-                 height: Optional[int] = None, clock=time.monotonic):
+                 height: Optional[int] = None, clock=time.monotonic, open_retry: bool = False):
         self.source = source
         self.trigger = trigger
         self.hold_seconds = hold_seconds
@@ -126,6 +126,8 @@ class CameraController:
         self.clock = clock
         self.cap: Optional[cv2.VideoCapture] = None
         self._last_active: Optional[float] = None
+        self.open_retry = open_retry  # True: 열기 실패 시 예외 대신 다음 update()에서 재시도 (릴레이로 카메라 전원 투입 직후)
+        self._open_fail = 0
 
     @property
     def is_open(self) -> bool:
@@ -152,7 +154,15 @@ class CameraController:
         if self.trigger.is_active():
             self._last_active = now
             if not self.is_open:
-                self._open()
+                try:
+                    self._open()
+                    self._open_fail = 0
+                except RuntimeError:
+                    if not self.open_retry:
+                        raise
+                    self._open_fail += 1
+                    if self._open_fail == 1:
+                        print("[대기] 카메라 전원 투입 후 인식 대기 중...", flush=True)
         elif self.is_open and (self._last_active is None or now - self._last_active >= self.hold_seconds):
             self.release()
         return self.is_open

@@ -4,3 +4,4 @@ demo_out/
 snapshots/
 events.jsonl
 *.avi
+arduino/test_host/build/
