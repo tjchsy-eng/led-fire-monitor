@@ -29,11 +29,11 @@
 
 // ===== 하드웨어 설정 =====
 #define FW_VERSION "1.0.0"
-const uint8_t PIN_LDR = A0;
-const uint8_t PIN_OPTO = 2;
-const uint8_t PIN_TEST_BTN = 3;
-const uint8_t PIN_RELAY = 7;
-const uint8_t PIN_LED = 13;
+const uint8_t FC_PIN_LDR = A0;
+const uint8_t FC_PIN_OPTO = 2;
+const uint8_t FC_PIN_TEST_BTN = 3;
+const uint8_t FC_PIN_RELAY = 7;
+const uint8_t FC_PIN_LED = 13;
 const bool RELAY_ACTIVE_LOW = true;      // 일반 릴레이 모듈 = LOW 트리거
 const uint8_t BH1750_ADDR = 0x23;        // ADDR 핀 GND
 const uint8_t INA226_ADDR = 0x40;        // A0=A1=GND
@@ -133,7 +133,7 @@ void readSensors() {
   luxOk = bhOk && bhRead(lastLux);
   if (!luxOk) bhOk = false;
 #else
-  lastLux = analogRead(PIN_LDR);  // LDR: 밝을수록 값 증가하도록 배선(LDR 상단, 10k 하단). 단위=ADC count
+  lastLux = analogRead(FC_PIN_LDR);  // LDR: 밝을수록 값 증가하도록 배선(LDR 상단, 10k 하단). 단위=ADC count
   luxOk = true;
 #endif
 #if CURRENT_SENSOR_INA226
@@ -141,7 +141,7 @@ void readSensors() {
   maOk = inaOk && inaRead(lastMa, lastBusV);
   if (!maOk) inaOk = false;
 #else
-  const bool on = digitalRead(PIN_OPTO) == LOW;  // 포토커플러 ON = 주경종 전압 인가
+  const bool on = digitalRead(FC_PIN_OPTO) == LOW;  // 포토커플러 ON = 주경종 전압 인가
   lastMa = on ? 100.0f : 0.0f;
   lastBusV = on ? 24.0f : 0.0f;
   maOk = true;
@@ -222,22 +222,22 @@ void pollSerial() {
 // ---------------- 출력 장치 ----------------
 void applyOutputs() {
   const bool on = logic.camera();
-  digitalWrite(PIN_RELAY, (on != RELAY_ACTIVE_LOW) ? HIGH : LOW);
+  digitalWrite(FC_PIN_RELAY, (on != RELAY_ACTIVE_LOW) ? HIGH : LOW);
   // LED: 화재구역 수신 -> 빠른 점멸, 트리거 -> 점등, 대기 -> 2초마다 짧게
   const uint32_t t = millis();
   bool led;
   if (fireZones > 0) led = (t / 125) % 2;
   else if (logic.trigger()) led = true;
   else led = (t % 2000) < 50;
-  digitalWrite(PIN_LED, led ? HIGH : LOW);
+  digitalWrite(FC_PIN_LED, led ? HIGH : LOW);
 }
 
 void setup() {
-  digitalWrite(PIN_RELAY, RELAY_ACTIVE_LOW ? HIGH : LOW);  // 부팅 시 카메라 OFF
-  pinMode(PIN_RELAY, OUTPUT);
-  pinMode(PIN_LED, OUTPUT);
-  pinMode(PIN_TEST_BTN, INPUT_PULLUP);
-  pinMode(PIN_OPTO, INPUT_PULLUP);
+  digitalWrite(FC_PIN_RELAY, RELAY_ACTIVE_LOW ? HIGH : LOW);  // 부팅 시 카메라 OFF
+  pinMode(FC_PIN_RELAY, OUTPUT);
+  pinMode(FC_PIN_LED, OUTPUT);
+  pinMode(FC_PIN_TEST_BTN, INPUT_PULLUP);
+  pinMode(FC_PIN_OPTO, INPUT_PULLUP);
   Serial.begin(115200);
   Wire.begin();
 #if defined(WIRE_HAS_TIMEOUT)
@@ -269,7 +269,7 @@ void loop() {
   if ((uint32_t)(now - lastSample) >= SAMPLE_MS) {
     lastSample = now;
     readSensors();
-    const bool manual = digitalRead(PIN_TEST_BTN) == LOW;
+    const bool manual = digitalRead(FC_PIN_TEST_BTN) == LOW;
     const uint16_t ev = logic.update(now, lastLux, luxOk, lastMa, maOk, manual);
     if (ev & EV_FAULT) emit("FAULT");
     if (ev & EV_LAMP_ON) emit("LAMP_ON");
