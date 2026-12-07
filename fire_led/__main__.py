@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import sys
+import time
 
 import cv2
 
@@ -12,7 +14,7 @@ def _source(s: str):
     return int(s) if s.isdigit() else s
 
 
-def _trigger(spec: str):
+def _trigger(spec: str, log=None, failsafe=False):
     from .trigger import AlwaysOnTrigger, CurrentSensorTrigger, FileFlagTrigger
     if spec == "always":
         return AlwaysOnTrigger()
@@ -20,6 +22,9 @@ def _trigger(spec: str):
         return FileFlagTrigger(spec[5:])
     if spec == "current":
         return CurrentSensorTrigger()
+    if spec.startswith("serial:"):  # serial:COM3[@115200] -> 아두이노(조도+전류) 연동
+        from .serial_trigger import open_serial_trigger
+        return open_serial_trigger(spec[7:], log_path=log, failsafe_active=failsafe)
     if spec.startswith("sensors:"):  # sensors:<폴더> -> 폴더/lux, 폴더/current 파일 둘 다 있으면 ON
         from .trigger import DualSensorTrigger, FileSensor
         d = spec[8:]
@@ -74,11 +79,43 @@ def cmd_run(a):
         ns.append(WebhookNotifier(a.webhook))
     mon = FireMonitor(prof, MultiNotifier(ns), snapshot_dir=a.snapshots)
     src = _source(a.source)
-    ctl = CameraController(src, _trigger(a.trigger), hold_seconds=a.hold)
+    trig = _trigger(a.trigger, log=a.arduino_log, failsafe=a.failsafe)
+    serial_mode = a.trigger.startswith("serial:")
+    if serial_mode:
+        from .serial_trigger import ArduinoZoneNotifier
+        mon.notifier = MultiNotifier(ns + [ArduinoZoneNotifier(trig.link)])
+    ctl = CameraController(src, trig, hold_seconds=0 if serial_mode else a.hold, open_retry=serial_mode)  # serial: 유지시간은 아두이노 CAM_HOLD
     is_file = isinstance(src, str) and os.path.isfile(src)
     print(f"감시 시작: 프로필={prof.profile_id} ({prof.brand} {prof.model}), 구역 {len(prof.zones)}개, 소스={a.source}")
     evs = run(mon, ctl, is_file=is_file, max_frames=a.max_frames, display=a.display, out_video=a.out_video)
+    trig.close()
     print(f"종료: 이벤트 {len(evs)}건, 정렬실패 프레임 {mon.align_fail}")
+
+
+def cmd_arduino(a):
+    from .serial_trigger import ArduinoLink, parse_spec
+    port, baud = parse_spec(a.port)
+    link = ArduinoLink(port, baud, log_path=a.log)
+    link.send("PING")
+    for c in a.cmd or []:
+        link.send(c)
+    print(f"아두이노 모니터: {a.port} (Ctrl+C 종료)")
+    t0 = time.monotonic()
+    shown = 0
+    try:
+        while a.seconds <= 0 or time.monotonic() - t0 < a.seconds:
+            while shown < len(link.events):
+                print(json.dumps(link.events[shown], ensure_ascii=False), flush=True)
+                shown += 1
+            if a.stat and link.state:
+                st = link.state
+                print(f"  lux={st.get('lux')} (기준 {st.get('base')}, 임계 {st.get('th')})  mA={st.get('ma')}  "
+                      f"램프={st.get('lamp')} 전류={st.get('cur')} 트리거={st.get('trig')} 카메라={st.get('cam')}", flush=True)
+            time.sleep(1.0)
+    except KeyboardInterrupt:
+        pass
+    link.close()
+    return 0
 
 
 def cmd_web(a):
@@ -147,7 +184,9 @@ def main(argv=None):
     s = sp.add_parser("run", help="감시 실행")
     s.add_argument("--profile", required=True, help="profile.json 또는 프로필 폴더")
     s.add_argument("--source", default="0", help="카메라 번호, 영상파일, RTSP 주소")
-    s.add_argument("--trigger", default="always", help="always | file:<경로> | sensors:<폴더>(폴더/lux + 폴더/current 둘 다 있으면 ON) | current")
+    s.add_argument("--trigger", default="always", help="always | serial:<포트>[@속도](아두이노 조도+전류) | file:<경로> | sensors:<폴더>(폴더/lux + 폴더/current 둘 다 있으면 ON) | current")
+    s.add_argument("--arduino-log", default="arduino_events.jsonl", help="아두이노 이벤트 기록 (serial 트리거)")
+    s.add_argument("--failsafe", action="store_true", help="아두이노 수신 끊기면 카메라 ON 유지")
     s.add_argument("--hold", type=float, default=60.0, help="트리거 해제 후 카메라 유지 시간(초)")
     s.add_argument("--display", action="store_true")
     s.add_argument("--out-video")
@@ -156,6 +195,14 @@ def main(argv=None):
     s.add_argument("--webhook")
     s.add_argument("--max-frames", type=int)
     s.set_defaults(fn=cmd_run)
+
+    s = sp.add_parser("arduino", help="아두이노 시리얼 모니터/설정 (예: --cmd \"SET MA_ON 30\" --cmd SAVE)")
+    s.add_argument("--port", required=True, help="COM3 / /dev/ttyACM0 [@115200]")
+    s.add_argument("--cmd", action="append", help="보낼 명령 (여러 번 가능)")
+    s.add_argument("--stat", action="store_true", help="1초마다 센서값 표시")
+    s.add_argument("--seconds", type=float, default=0, help="0=무한")
+    s.add_argument("--log")
+    s.set_defaults(fn=cmd_arduino)
 
     s = sp.add_parser("web", help="폰용 웹 화면 서버 (같은 Wi-Fi, 기본 HTTPS -> 실시간 카메라)")
     s.add_argument("--port", type=int, default=0, help="기본 8443 (https) / 8000 (http)")
