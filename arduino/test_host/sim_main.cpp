@@ -30,6 +30,7 @@ void digitalWrite(uint8_t p, int v) {
 int main() {
   g_pin[3] = HIGH;  // 버튼 풀업
   g_pin[2] = HIGH;
+  g_pin[15] = 4;  // 클램프 영점 20mV
   setup();
   std::string line;
   while (std::getline(std::cin, line)) {
@@ -41,6 +42,13 @@ int main() {
     ss >> btn >> bh >> ina;
     while (g_now < t) { loop(); g_now += 10; }
     g_lux = lux; g_ma = ma; g_pin[3] = btn ? LOW : HIGH;
+    {  // 클램프 센서(0~100mA -> 0~5V) 출력 + 영점 오프셋 20mV 시뮬레이션
+      double v = 0.02 + ma / 100.0 * 5.0;
+      if (v < 0) v = 0;
+      if (v > 5) v = 5;
+      g_pin[15] = (int)(v / 5.0 * 1023.0 + 0.5);
+      g_pin[2] = ma > 20 ? LOW : HIGH;  // PC817 모드용
+    }
     g_bh_present = bh; g_ina_present = ina;
   }
   loop();

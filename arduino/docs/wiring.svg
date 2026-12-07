@@ -3,8 +3,8 @@
     <marker id="dot" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6"><circle cx="5" cy="5" r="4" fill="#222"/></marker>
   </defs>
   <rect width="1400" height="900" fill="#ffffff"/>
-  <text x="30" y="40" font-size="24" font-weight="bold">P형 수신기 화재구역 자동인식 - 아두이노 센서 트리거 배선도 (v1.0)</text>
-  <text x="30" y="64" fill="#555">대표화재램프 조도(BH1750, 비접촉) + 주경종 전류(INA226, 직렬 션트) → 카메라 전원 릴레이 ON → PC(fire_led)가 영상으로 경계구역 판정</text>
+  <text x="30" y="40" font-size="24" font-weight="bold">P형 수신기 화재구역 자동인식 - 아두이노 센서 트리거 배선도 (v1.1, 수신기 비개조)</text>
+  <text x="30" y="64" fill="#555">대표화재램프 조도(BH1750, 비접촉) + 주경종 선로 전류(분할형 DC 클램프, 비접촉) → 카메라 전원 릴레이 ON → PC(fire_led)가 경계구역 판정</text>
 
   <!-- ===== P형 수신기 ===== -->
   <rect x="30" y="100" width="300" height="430" rx="8" fill="#f3f3f3" stroke="#333" stroke-width="2"/>
@@ -41,26 +41,43 @@
   <line x1="102" y1="265" x2="300" y2="265" stroke="#e33" stroke-width="3" stroke-dasharray="6 5"/>
   <text x="150" y="257" font-size="12" fill="#c00">빛 (비접촉 5~10mm)</text>
 
-  <!-- ===== INA226 ===== -->
-  <rect x="380" y="380" width="200" height="110" rx="6" fill="#eaf7ea" stroke="#2c7a2c" stroke-width="2"/>
-  <text x="392" y="402" font-weight="bold">INA226 (CJMCU-226)</text>
-  <text x="392" y="420" font-size="12">I2C 0x40 (A0=A1=GND)</text>
-  <text x="392" y="438" font-size="12">션트 R100 = 0.1Ω, 버스 0~36V</text>
-  <text x="392" y="456" font-size="12">IN+ IN− VCC GND SCL SDA</text>
-  <text x="392" y="476" font-size="12" fill="#555">분해능 0.025 mA (2.5µV/0.1Ω)</text>
-  <circle cx="380" cy="420" r="4" fill="#222"/><text x="350" y="415" font-size="12">IN+</text>
-  <circle cx="380" cy="465" r="4" fill="#222"/><text x="350" y="485" font-size="12">IN−</text>
-
-  <!-- 24V 주경종 루프 (주황) -->
-  <polyline points="175,377 340,377 340,420 380,420" fill="none" stroke="#f28c00" stroke-width="3"/>
-  <polyline points="380,465 340,465 340,600 288,600" fill="none" stroke="#f28c00" stroke-width="3"/>
+  <!-- ===== 분할형 DC 클램프 전류센서 (비접촉) ===== -->
+  <!-- 주경종 (+) 선로: 절단 없이 연속 -->
+  <polyline points="175,377 340,377 340,600 288,600" fill="none" stroke="#f28c00" stroke-width="3"/>
   <polyline points="212,600 190,600 190,427 175,427" fill="none" stroke="#555" stroke-width="3"/>
-  <text x="195" y="372" font-size="12" fill="#b85f00">24V+ → 션트 → 주경종</text>
+  <text x="195" y="372" font-size="12" fill="#b85f00">BELL(+) 선로 (절단 없음)</text>
   <text x="120" y="660" font-size="12" fill="#333">주경종 (−) → 수신기 BELL COM</text>
-  <!-- INA226 GND 를 24V COM 과 공통 (측정 기준) -->
-  <polyline points="190,520 360,520 360,500" fill="none" stroke="#555" stroke-width="2" stroke-dasharray="4 3"/>
-  <circle cx="190" cy="520" r="4" fill="#222"/>
-  <text x="200" y="540" font-size="12" fill="#555">24V COM ↔ INA226 GND (공통 기준, 제품화 시 절연 I2C)</text>
+  <!-- 클램프 링 -->
+  <ellipse cx="340" cy="470" rx="26" ry="12" fill="none" stroke="#666" stroke-width="7"/>
+  <line x1="314" y1="470" x2="320" y2="470" stroke="#fff" stroke-width="5"/>
+  <text x="250" y="505" font-size="12" fill="#333">클램프(한 가닥만)</text>
+  <polyline points="366,470 380,450" fill="none" stroke="#666" stroke-width="3"/>
+  <rect x="380" y="395" width="210" height="110" rx="6" fill="#eaf7ea" stroke="#2c7a2c" stroke-width="2"/>
+  <text x="392" y="416" font-weight="bold">분할형 DC 클램프 전류센서</text>
+  <text x="392" y="435" font-size="12">플럭스게이트 0~100mA→0~5V</text>
+  <text x="392" y="453" font-size="12">관통 Ø19mm, 전원 ±12V</text>
+  <text x="392" y="471" font-size="12">(예: CHENYANG CYCT04-xnST)</text>
+  <text x="392" y="489" font-size="12" fill="#555">출력 OUT · 0V · +12 · −12</text>
+  <!-- 센서 전원 -->
+  <rect x="380" y="540" width="210" height="62" rx="6" fill="#f3e8fb" stroke="#7b1fa2" stroke-width="2"/>
+  <text x="392" y="562" font-weight="bold" font-size="13">센서 전원</text>
+  <text x="392" y="580" font-size="12">12V 어댑터 → ±12V 절연 DC-DC</text>
+  <text x="392" y="596" font-size="12" fill="#555">(KC 인증 어댑터 사용)</text>
+  <line x1="485" y1="540" x2="485" y2="505" stroke="#7b1fa2" stroke-width="3"/>
+  <text x="490" y="527" font-size="11" fill="#7b1fa2">±12V</text>
+  <!-- 출력 -> 10k -> A1, 제너 보호 -->
+  <polyline points="590,440 615,440" fill="none" stroke="#2e7d32" stroke-width="2.5"/>
+  <rect x="615" y="433" width="34" height="14" fill="#fff" stroke="#333"/>
+  <text x="617" y="428" font-size="11">10kΩ</text>
+  <polyline points="649,440 672,440 672,445 700,445" fill="none" stroke="#2e7d32" stroke-width="2.5"/>
+  <circle cx="672" cy="445" r="3.5" fill="#2e7d32"/>
+  <line x1="672" y1="445" x2="672" y2="466" stroke="#2e7d32" stroke-width="2"/>
+  <polygon points="664,480 680,480 672,468" fill="#fff" stroke="#333"/>
+  <line x1="663" y1="467" x2="681" y2="467" stroke="#333" stroke-width="2"/>
+  <text x="606" y="500" font-size="11">5.1V 제너</text>
+  <!-- 센서 0V -> Arduino GND -->
+  <polyline points="590,485 625,485 625,330" fill="none" stroke="#111" stroke-width="2.5"/>
+  <polyline points="672,480 672,490 625,490" fill="none" stroke="#111" stroke-width="2"/>
 
   <!-- ===== Arduino UNO ===== -->
   <rect x="700" y="160" width="260" height="440" rx="10" fill="#0d6f8a" stroke="#064a5c" stroke-width="2"/>
@@ -69,13 +86,13 @@
   <g fill="#fff" font-size="13">
     <text x="712" y="250">5V</text><text x="712" y="290">GND</text>
     <text x="712" y="330">A4 / SDA</text><text x="712" y="370">A5 / SCL</text>
-    <text x="712" y="410">A0 (LDR 대안)</text>
+    <text x="712" y="410">A0 (LDR 대안)</text><text x="712" y="450">A1 (클램프 센서)</text>
     <text x="868" y="250">D2(대안)</text>
     <text x="905" y="330">D3</text><text x="905" y="370">D7</text><text x="895" y="410">D13</text>
     <text x="840" y="560">USB</text>
   </g>
   <g fill="#ffd400" stroke="#333">
-    <circle cx="700" cy="245" r="5"/><circle cx="700" cy="285" r="5"/><circle cx="700" cy="325" r="5"/><circle cx="700" cy="365" r="5"/><circle cx="700" cy="405" r="5"/>
+    <circle cx="700" cy="245" r="5"/><circle cx="700" cy="285" r="5"/><circle cx="700" cy="325" r="5"/><circle cx="700" cy="365" r="5"/><circle cx="700" cy="405" r="5"/><circle cx="700" cy="445" r="5"/>
     <circle cx="960" cy="245" r="5"/><circle cx="960" cy="325" r="5"/><circle cx="960" cy="365" r="5"/><circle cx="960" cy="405" r="5"/>
   </g>
   <rect x="820" y="570" width="60" height="30" fill="#bbb" stroke="#333"/>
@@ -83,18 +100,14 @@
   <!-- I2C 버스 + 전원 -->
   <!-- 5V (red) -->
   <polyline points="700,245 640,245 640,200 465,200 465,220" fill="none" stroke="#d00" stroke-width="2.5"/>
-  <polyline points="640,245 640,370 600,370 600,385 580,385" fill="none" stroke="#d00" stroke-width="2.5"/>
   <!-- GND (black) -->
   <polyline points="700,285 625,285 625,330 550,330 550,310" fill="none" stroke="#111" stroke-width="2.5"/>
-  <polyline points="625,330 625,500 360,500 360,490" fill="none" stroke="#111" stroke-width="2.5"/>
   <!-- SDA (blue) -->
   <polyline points="700,325 610,325 610,300 550,300" fill="none" stroke="#1565c0" stroke-width="2.5"/>
-  <polyline points="610,325 610,450 580,450" fill="none" stroke="#1565c0" stroke-width="2.5"/>
   <!-- SCL (yellow) -->
   <polyline points="700,365 595,365 595,288 550,288" fill="none" stroke="#e0b000" stroke-width="2.5"/>
-  <polyline points="595,365 595,435 580,435" fill="none" stroke="#e0b000" stroke-width="2.5"/>
   <circle cx="640" cy="245" r="4" fill="#d00"/><circle cx="625" cy="330" r="4" fill="#111"/>
-  <circle cx="610" cy="325" r="4" fill="#1565c0"/><circle cx="595" cy="365" r="4" fill="#e0b000"/>
+  
 
   <!-- 시험 버튼 D3 -->
   <polyline points="960,325 1010,325" stroke="#2e7d32" stroke-width="2.5" fill="none"/>
@@ -104,7 +117,7 @@
   <text x="1125" y="345" font-size="11">→ GND (내부 풀업)</text>
 
   <!-- 상태 LED D13 (내장) -->
-  <text x="712" y="450" font-size="11" fill="#cfeff7">D13 내장 LED: 대기=2초 깜빡</text><text x="712" y="466" font-size="11" fill="#cfeff7">트리거=점등, 구역인식=빠른 점멸</text>
+  <text x="712" y="500" font-size="11" fill="#cfeff7">D13 내장 LED: 대기=2초 깜빡</text><text x="712" y="516" font-size="11" fill="#cfeff7">트리거=점등, 구역인식=빠른 점멸</text>
 
   <!-- 릴레이 -->
   <rect x="1040" y="150" width="225" height="120" rx="6" fill="#e3f2fd" stroke="#1976d2" stroke-width="2"/>
@@ -148,12 +161,12 @@
     <line x1="140" y1="742" x2="180" y2="742" stroke="#111" stroke-width="3"/><text x="187" y="746">GND</text>
     <line x1="240" y1="742" x2="280" y2="742" stroke="#1565c0" stroke-width="3"/><text x="287" y="746">SDA</text>
     <line x1="340" y1="742" x2="380" y2="742" stroke="#e0b000" stroke-width="3"/><text x="387" y="746">SCL</text>
-    <line x1="440" y1="742" x2="480" y2="742" stroke="#f28c00" stroke-width="3"/><text x="487" y="746">24V 주경종</text>
+    <line x1="440" y1="742" x2="480" y2="742" stroke="#f28c00" stroke-width="3"/><text x="487" y="746">주경종 선로</text>
     <line x1="560" y1="742" x2="600" y2="742" stroke="#2e7d32" stroke-width="3"/><text x="607" y="746">신호</text>
-    <text x="45" y="770">• I2C 모듈은 풀업 내장. 선 길이 1m 이내 (길면 I2C 버퍼 P82B715).</text>
-    <text x="45" y="790">• 대안A: LDR+10kΩ → A0 / 대안B: 주경종 전압 → PC817(4.7kΩ) → D2 (절연)</text>
+    <text x="45" y="770">• 클램프는 BELL(+) 한 가닥만 (두 가닥 함께 물리면 상쇄되어 0). 화살표 = 전류 방향</text>
+    <text x="45" y="790">• BH1750 I2C 1m 이내 · 대안: LDR → A0 / 실험실 기준값 INA226 직렬(CURRENT_SENSOR 2)</text>
     <text x="45" y="810">• 아두이노 전원 = PC USB (수신기 전원 사용 금지: 예비전원·인증 영향)</text>
-    <text x="45" y="850" fill="#a00">• 수신기 내부 개조 금지: 단자대 외부 배선에 직렬 삽입 (자격자 시공·관계자 협의)</text>
+    <text x="45" y="850" fill="#a00">• 수신기·주경종 선로 무절단·무접속: 클램프 체결 + 램프 앞 센서 부착만</text>
     <text x="45" y="830">• 펌웨어 arduino/fire_cam_trigger/  ·  설정: fire_led arduino --cmd "SET MA_ON 30"</text>
   </g>
 </svg>

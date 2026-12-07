@@ -18,6 +18,7 @@ jobs:
     strategy:
       matrix:
         fqbn: ["arduino:avr:uno", "arduino:avr:nano", "arduino:renesas_uno:minima"]
+        flags: ["", "-DCURRENT_SENSOR=2"]
     steps:
       - uses: actions/checkout@v4
       - uses: arduino/compile-sketches@v1
@@ -26,3 +27,6 @@ jobs:
           sketch-paths: |
             - arduino/fire_cam_trigger
           enable-warnings-report: true
+          cli-compile-flags: |
+            - --build-property
+            - compiler.cpp.extra_flags=${{ matrix.flags }}

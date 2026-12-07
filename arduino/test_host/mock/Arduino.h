@@ -15,6 +15,7 @@
 #define OUTPUT 1
 #define INPUT_PULLUP 2
 #define A0 14
+#define A1 15
 #define PIN_LED 13u  // R4 코어처럼 매크로 정의 -> 이름 충돌 회귀 검사
 
 extern uint32_t g_now;

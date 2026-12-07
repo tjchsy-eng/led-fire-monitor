@@ -1,18 +1,21 @@
-// fire_cam_trigger.ino  v1.0.0
-// P형 수신기: 대표화재램프 조도(BH1750) + 주경종 전류(INA226) -> 카메라 전원 릴레이 ON + PC로 이벤트 전송
+// fire_cam_trigger.ino  v1.1.0
+// P형 수신기(비개조): 대표화재램프 조도(BH1750, 비접촉) + 주경종 선로 전류(분할형 DC 클램프 센서, 비접촉)
+//  -> 카메라 전원 릴레이 ON + PC로 이벤트 전송
 // 보드: Arduino UNO R3(호환) / UNO R4 Minima.  시리얼 115200, JSON Lines.
 // 외부 라이브러리 없음 (Wire / EEPROM 만 사용).
 //
 // 핀맵
 //   A4/SDA, A5/SCL : I2C (BH1750 0x23, INA226 0x40)
-//   A0             : (대안) LDR 분압 입력  - LAMP_SENSOR_LDR
-//   D2             : (대안) PC817 포토커플러 출력(주경종 전압 감지, LOW=동작) - CURRENT_SENSOR_OPTO
+//   A1             : 분할형 DC 클램프 전류센서 출력 (10k 직렬 + 5.1V 제너 보호) - CURRENT_SENSOR 1 (기본)
+//   A0             : (대안) LDR 분압 입력  - LAMP_SENSOR_BH1750 0
+//   D2             : (대안) PC817 포토커플러 출력 - CURRENT_SENSOR 3
 //   D3             : 시험 버튼 (GND 로, 내부 풀업)
 //   D7             : 카메라 전원 릴레이 IN
 //   D13            : 상태 LED (내장)
 //
 // 시리얼 명령 (줄 단위): PING | GET | CAM ON|OFF|AUTO | CAL | SET <KEY> <VAL> | SAVE | RESET | ZONE <id> <ON|OFF>
 //   KEY: LUX_ABS, LUX_RATIO, MA_ON, MA_OFF, ON_COUNT, LAMP_HOLD(ms), CUR_HOLD(ms), CAM_HOLD(ms), MODE(1=AND,0=OR), LATCH(1/0)
+//        CLAMP_FS(mA), CLAMP_V0(0mA 출력V), CLAMP_V1(FS 출력V), VREF(ADC 기준V), AUTOZERO(1/0)
 
 #include <Arduino.h>
 #include <Wire.h>
@@ -24,12 +27,20 @@
 #endif
 
 // ===== 센서 선택 (하나씩) =====
+#ifndef LAMP_SENSOR_BH1750
 #define LAMP_SENSOR_BH1750 1   // 0 이면 LDR(A0)
-#define CURRENT_SENSOR_INA226 1 // 0 이면 PC817 포토커플러(D2)
+#endif
+#define CUR_CLAMP 1    // 분할형 DC 클램프(플럭스게이트/홀) 아날로그 출력 - 선로 비절단, 수신기 비개조
+#define CUR_INA226 2   // INA226 직렬 션트 (실험실 기준값 측정용)
+#define CUR_OPTO 3     // PC817 전압 감지 (ON/OFF)
+#ifndef CURRENT_SENSOR
+#define CURRENT_SENSOR CUR_CLAMP
+#endif
 
 // ===== 하드웨어 설정 =====
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.1.0"
 const uint8_t FC_PIN_LDR = A0;
+const uint8_t FC_PIN_CLAMP = A1;
 const uint8_t FC_PIN_OPTO = 2;
 const uint8_t FC_PIN_TEST_BTN = 3;
 const uint8_t FC_PIN_RELAY = 7;
@@ -41,6 +52,23 @@ const float SHUNT_OHM = 0.1f;            // 모듈 R100
 const uint32_t SAMPLE_MS = 150;          // BH1750 H-res 변환 120ms 이상
 const uint32_t STAT_MS = 1000;
 const uint32_t EEPROM_MAGIC = 0x46434732UL; // "FCG2" (LogicConfig 구조 바뀌면 변경)
+const uint32_t EEPROM_MAGIC_HW = 0x46434831UL; // "FCH1" (HwConfig)
+const int EEPROM_HW_ADDR = 64;
+const float ADC_MAX = 1023.0f;           // 10bit (UNO R3/Nano/R4 기본)
+
+// 클램프 센서 환산: mA = (V - V0 - zeroTrim) / (V1 - V0) * FS
+//  예) 0~100mA -> 0~5V : FS=100, V0=0, V1=5
+//      4~20mA 출력 + 250Ω -> 1~5V : V0=1, V1=5  (V0 >= 0.5 이면 0.8×V0 미만 = 단선/전원 고장 검출)
+struct HwConfig {
+  float clamp_fs_ma;
+  float clamp_v0;
+  float clamp_v1;
+  float vref;
+  uint8_t auto_zero;
+};
+HwConfig hw = {100.0f, 0.0f, 5.0f, 5.0f, 1};
+float zeroTrim = 0.0f;                   // 영점 자동추적 값 [V]
+float lastClampV = 0.0f;
 
 TriggerLogic logic;
 bool bhOk = false, inaOk = false;
@@ -79,6 +107,8 @@ void emitCfg() {
   kvi("on_count", c.on_count); kvi("lamp_hold", (long)c.lamp_off_hold_ms);
   kvi("cur_hold", (long)c.cur_off_hold_ms); kvi("cam_hold", (long)c.cam_hold_ms);
   kvi("mode", c.require_both); kvi("latch", c.latch_lamp); kvi("bh1750", bhOk); kvi("ina226", inaOk);
+  kvi("cur_sensor", CURRENT_SENSOR); kv("clamp_fs", hw.clamp_fs_ma, 1); kv("clamp_v0", hw.clamp_v0, 3);
+  kv("clamp_v1", hw.clamp_v1, 3); kv("vref", hw.vref, 3); kvi("autozero", hw.auto_zero); kv("zero", zeroTrim, 4);
   Serial.println('}');
 }
 
@@ -126,6 +156,29 @@ bool inaRead(float& ma, float& busV) {
   return true;
 }
 
+// ---------------- 분할형 클램프 센서 ----------------
+bool clampRead(float& ma) {
+  uint32_t sum = 0;
+  for (uint8_t i = 0; i < 16; i++) sum += (uint32_t)analogRead(FC_PIN_CLAMP);
+  const float v = (sum / 16.0f) / ADC_MAX * hw.vref;
+  lastClampV = v;
+  const float span = hw.clamp_v1 - hw.clamp_v0;
+  if (span <= 0.001f) return false;
+  if (hw.clamp_v0 >= 0.5f && v < hw.clamp_v0 * 0.8f) { ma = 0; return false; }  // live-zero 상실 = 단선/센서 전원 이상
+  ma = (v - hw.clamp_v0 - zeroTrim) / span * hw.clamp_fs_ma;
+  // 영점 자동추적: 전류 OFF 상태이고 값이 작을 때만 (온도 드리프트 보정, 최대 ±5% FS)
+  if (hw.auto_zero && !logic.current()) {
+    const float a = ma < 0 ? -ma : ma;
+    if (a < logic.config().ma_off * 0.5f) {
+      zeroTrim += 0.02f * (v - hw.clamp_v0 - zeroTrim);
+      const float lim = span * 0.05f;
+      if (zeroTrim > lim) zeroTrim = lim;
+      if (zeroTrim < -lim) zeroTrim = -lim;
+    }
+  }
+  return true;
+}
+
 // ---------------- 센서 읽기 ----------------
 void readSensors() {
 #if LAMP_SENSOR_BH1750
@@ -136,7 +189,10 @@ void readSensors() {
   lastLux = analogRead(FC_PIN_LDR);  // LDR: 밝을수록 값 증가하도록 배선(LDR 상단, 10k 하단). 단위=ADC count
   luxOk = true;
 #endif
-#if CURRENT_SENSOR_INA226
+#if CURRENT_SENSOR == CUR_CLAMP
+  maOk = clampRead(lastMa);
+  lastBusV = lastClampV;  // 이벤트의 "v" = 센서 출력 전압
+#elif CURRENT_SENSOR == CUR_INA226
   if (!inaOk) inaOk = inaBegin();
   maOk = inaOk && inaRead(lastMa, lastBusV);
   if (!maOk) inaOk = false;
@@ -152,6 +208,8 @@ void readSensors() {
 void saveCfg() {
   EEPROM.put(0, EEPROM_MAGIC);
   EEPROM.put(4, logic.config());
+  EEPROM.put(EEPROM_HW_ADDR, EEPROM_MAGIC_HW);
+  EEPROM.put(EEPROM_HW_ADDR + 4, hw);
 }
 void loadCfg() {
   uint32_t m = 0;
@@ -160,6 +218,12 @@ void loadCfg() {
     LogicConfig c;
     EEPROM.get(4, c);
     if (c.on_count > 0 && c.lux_ratio_on > 0 && c.ma_on > 0) logic.begin(c);
+  }
+  EEPROM.get(EEPROM_HW_ADDR, m);
+  if (m == EEPROM_MAGIC_HW) {
+    HwConfig h;
+    EEPROM.get(EEPROM_HW_ADDR + 4, h);
+    if (h.clamp_fs_ma > 0 && h.clamp_v1 > h.clamp_v0 && h.vref > 1.0f) hw = h;
   }
 }
 
@@ -176,6 +240,11 @@ bool setKey(const char* k, float v) {
   else if (!strcmp(k, "CAM_HOLD")) c.cam_hold_ms = (uint32_t)v;
   else if (!strcmp(k, "MODE")) c.require_both = v != 0 ? 1 : 0;
   else if (!strcmp(k, "LATCH")) c.latch_lamp = v != 0 ? 1 : 0;
+  else if (!strcmp(k, "CLAMP_FS")) { if (v <= 0) return false; hw.clamp_fs_ma = v; }
+  else if (!strcmp(k, "CLAMP_V0")) hw.clamp_v0 = v;
+  else if (!strcmp(k, "CLAMP_V1")) hw.clamp_v1 = v;
+  else if (!strcmp(k, "VREF")) { if (v < 1.0f) return false; hw.vref = v; }
+  else if (!strcmp(k, "AUTOZERO")) { hw.auto_zero = v != 0 ? 1 : 0; if (!hw.auto_zero) zeroTrim = 0; }
   else return false;
   return true;
 }
@@ -188,9 +257,13 @@ void handleCommand(char* line) {
   char* a2 = strtok(NULL, " ");
   if (!strcmp(cmd, "PING")) reply("PONG", FW_VERSION);
   else if (!strcmp(cmd, "GET")) emitCfg();
-  else if (!strcmp(cmd, "CAL")) { logic.recalibrate(); reply("OK", "CAL"); }
+  else if (!strcmp(cmd, "CAL")) { logic.recalibrate(); zeroTrim = lastClampV - hw.clamp_v0; reply("OK", "CAL"); }  // 주경종 정지 상태에서 실행
   else if (!strcmp(cmd, "SAVE")) { saveCfg(); reply("OK", "SAVE"); }
-  else if (!strcmp(cmd, "RESET")) { logic.begin(defaultLogicConfig()); saveCfg(); reply("OK", "RESET"); }
+  else if (!strcmp(cmd, "RESET")) {
+    logic.begin(defaultLogicConfig());
+    hw.clamp_fs_ma = 100.0f; hw.clamp_v0 = 0.0f; hw.clamp_v1 = 5.0f; hw.vref = 5.0f; hw.auto_zero = 1; zeroTrim = 0;
+    saveCfg(); reply("OK", "RESET");
+  }
   else if (!strcmp(cmd, "CAM") && a1) {
     if (!strcmp(a1, "ON")) logic.setCamMode(CAM_FORCE_ON);
     else if (!strcmp(a1, "OFF")) logic.setCamMode(CAM_FORCE_OFF);
@@ -248,11 +321,11 @@ void setup() {
 #if LAMP_SENSOR_BH1750
   bhOk = bhBegin();
 #endif
-#if CURRENT_SENSOR_INA226
+#if CURRENT_SENSOR == CUR_INA226
   inaOk = inaBegin();
 #endif
   Serial.print(F("{\"ev\":\"BOOT\",\"fw\":\"" FW_VERSION "\""));
-  kvi("bh1750", bhOk); kvi("ina226", inaOk);
+  kvi("bh1750", bhOk); kvi("ina226", inaOk); kvi("cur_sensor", CURRENT_SENSOR);
   Serial.println('}');
   emitCfg();
 #if defined(__AVR__)

@@ -133,6 +133,8 @@ def test_firmware_sim_end_to_end(tmp_path):
     assert evs.index("LAMP_ON") < evs.index("CUR_ON") <= i_on < i_off
     assert dict(states)["CAM_ON"] is True and dict(states)["CAM_OFF"] is False
     assert "FAULT" in evs and "PONG" in evs and "ERR" in evs
+    flts = [parse_line(l).get("flt") for l in out if '"FAULT"' in l]
+    assert flts[-1] == 2  # 클램프 live-zero 상실(단선) 검출
     relay = [parse_line(l) for l in out if '"_RELAY"' in l]
     assert [r["level"] for r in relay] == [1, 0, 1, 0, 1]  # OFF(부팅) -> 화재 ON -> OFF -> 시험버튼 ON -> OFF
     link.close()

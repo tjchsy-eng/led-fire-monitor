@@ -64,8 +64,8 @@ python -m fire_led run --profile profiles/브랜드_모델 --source 0 --display
 ## 이벤트
 `FIRE_ON`(화재 발생) / `FIRE_MODE`(점등↔점멸 변경) / `FIRE_OFF`(복구)
 
-## 아두이노 센서 트리거 (v0.6)
-조도(BH1750) + 주경종 전류(INA226) → 카메라 자동 기동. 부품·배선도·펌웨어·교정: [arduino/README.md](arduino/README.md)
+## 아두이노 센서 트리거 (v0.6.1)
+조도(BH1750) + 주경종 선로 분할형 DC 클램프 전류센서 → 카메라 자동 기동 (수신기 비개조). 부품·배선도·펌웨어·교정: [arduino/README.md](arduino/README.md)
 ```
 python -m fire_led run --profile profiles/브랜드_모델 --source 0 --trigger serial:COM3
 python -m fire_led arduino --port COM3 --stat
